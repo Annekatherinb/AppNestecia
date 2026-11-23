@@ -1,5 +1,9 @@
+// lib/settings_page.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'Login.dart';
+import 'profile.dart';
+import 'services/api_service.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -13,9 +17,66 @@ class _SettingsPageState extends State<SettingsPage> {
   bool haptics = true;
   bool darkMode = false;
 
+  Map<String, dynamic>? _user;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
+  }
+
+  void _loadUser() {
+    setState(() {
+      _user = ApiService().currentUser;
+    });
+    // Si no está cargado en caché, refrescar perfil
+    if (_user == null) {
+      ApiService().getProfile().then((data) {
+        if (mounted) setState(() => _user = data);
+      }).catchError((_) {});
+    }
+  }
+
+  Future<void> _logout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Cerrar sesión"),
+        content: const Text("¿Estás seguro de que deseas salir de tu cuenta?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Cancelar"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text("Cerrar sesión", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      await ApiService().logout();
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (route) => false,
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     const primary = Color(0xFF00A89D);
+
+    final String fullName = _user != null
+        ? "${_user!['nombre'] ?? ''} ${_user!['apellido'] ?? ''}".trim()
+        : "Usuario";
+    final String email = _user?['email'] ?? "correo@javerianacali.edu.co";
+    final String role = _user?['especializacion'] ?? "Residente de Anestesiología";
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
@@ -24,20 +85,22 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: primary,
         title: Text(
           "Configuración",
-          style: GoogleFonts.rubik(fontWeight: FontWeight.w700),
+          style: GoogleFonts.rubik(fontWeight: FontWeight.w700, color: Colors.white),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         children: [
           _ProfileCard(
-            name: "Nombre Apellido",
-            role: "Docente / Residente",
-            email: "correo@dominio.com",
-            onEdit: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Editar perfil (demo)")),
+            name: fullName.isNotEmpty ? fullName : "Residente PUJC",
+            role: role,
+            email: email,
+            onEdit: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfilePage()),
               );
+              _loadUser();
             },
           ),
           const SizedBox(height: 14),
@@ -46,14 +109,14 @@ class _SettingsPageState extends State<SettingsPage> {
           _SettingsTile(
             icon: Icons.person_outline,
             title: "Perfil",
-            subtitle: "Ver y editar información",
-            onTap: () {},
-          ),
-          _SettingsTile(
-            icon: Icons.lock_outline,
-            title: "Seguridad",
-            subtitle: "Cambiar contraseña y sesión",
-            onTap: () {},
+            subtitle: "Ver y editar información personal",
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfilePage()),
+              );
+              _loadUser();
+            },
           ),
 
           const SizedBox(height: 12),
@@ -76,14 +139,14 @@ class _SettingsPageState extends State<SettingsPage> {
           _SwitchTile(
             icon: Icons.dark_mode_outlined,
             title: "Modo oscuro",
-            subtitle: "Tema oscuro (solo UI)",
+            subtitle: "Tema visual",
             value: darkMode,
             onChanged: (v) => setState(() => darkMode = v),
           ),
           _SettingsTile(
             icon: Icons.language_outlined,
             title: "Idioma",
-            subtitle: "Español",
+            subtitle: "Español (Colombia)",
             onTap: () {},
           ),
 
@@ -92,31 +155,19 @@ class _SettingsPageState extends State<SettingsPage> {
           _SettingsTile(
             icon: Icons.help_outline,
             title: "Ayuda",
-            subtitle: "Preguntas frecuentes",
-            onTap: () {},
-          ),
-          _SettingsTile(
-            icon: Icons.bug_report_outlined,
-            title: "Reportar un problema",
-            subtitle: "Enviar feedback",
+            subtitle: "Preguntas frecuentes y protocolo CUSUM",
             onTap: () {},
           ),
           _SettingsTile(
             icon: Icons.info_outline,
             title: "Acerca de",
-            subtitle: "Versión 1.0.0",
+            subtitle: "AppNestecia v2.0 • Pontificia Universidad Javeriana Cali",
             onTap: () {},
           ),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 24),
           OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Cerrar sesión (demo)")),
-              );
-              // TODO: aquí haces logout real y vuelves a Login
-              // Navigator.pushAndRemoveUntil(...);
-            },
+            onPressed: _logout,
             icon: const Icon(Icons.logout),
             label: const Text("Cerrar sesión"),
             style: OutlinedButton.styleFrom(

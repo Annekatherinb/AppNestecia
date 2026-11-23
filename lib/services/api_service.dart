@@ -1,65 +1,70 @@
 // lib/services/api_service.dart
-//
-// Servicio central para todas las llamadas HTTP al backend FastAPI.
-// Usa el paquete http. Agrega en pubspec.yaml:
-//   http: ^1.2.1
-//   shared_preferences: ^2.2.3   (ya lo tienes)
-
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-// ─── IP del backend según plataforma ──────────────────────────
-// Cuando usas un emulador Android, `10.0.2.2` apunta a localhost.
-// Para iOS o dispositivo físico, ajusta esta URL en la función _baseUrl.
 String get _baseUrl {
-  if (kIsWeb) return 'http://localhost:8000';   // Chrome / Flutter Web
-  return 'http://10.0.2.2:8000';               // emulador Android por defecto
-  // Para iOS cambia la línea de arriba a: return 'http://127.0.0.1:8000';
-  // Para dispositivo físico:              return 'http://$_deviceIp:8000';
+  const envUrl = String.fromEnvironment('API_BASE_URL');
+  if (envUrl.isNotEmpty) return envUrl;
+  if (kIsWeb) return 'http://localhost:8000';
+  return 'http://10.0.2.2:8000';
 }
 
 class ApiService {
-  // ─── SINGLETON ──────────────────────────────────────────────
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
   ApiService._internal();
 
-  // ─── TOKEN ──────────────────────────────────────────────────
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+
   String? _token;
+  Map<String, dynamic>? currentUser;
 
   Future<void> loadToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString('auth_token');
+    try {
+      _token = await _storage.read(key: 'auth_token');
+      if (_token != null) {
+        // Validar token y cargar perfil de usuario
+        try {
+          currentUser = await getProfile();
+        } catch (_) {
+          await clearToken();
+        }
+      }
+    } catch (_) {
+      _token = null;
+    }
   }
 
   Future<void> saveToken(String token) async {
     _token = token;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', token);
+    await _storage.write(key: 'auth_token', value: token);
   }
 
   Future<void> clearToken() async {
     _token = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_token');
+    currentUser = null;
+    await _storage.delete(key: 'auth_token');
   }
 
   bool get isLoggedIn => _token != null;
 
-  // ─── HEADERS ────────────────────────────────────────────────
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         if (_token != null) 'Authorization': 'Bearer $_token',
       };
 
-  // ─── HELPER: lanza excepción con el mensaje del servidor ────
   void _checkStatus(http.Response res) {
     if (res.statusCode >= 400) {
-      final body = jsonDecode(res.body);
-      throw ApiException(body['detail'] ?? 'Error desconocido', res.statusCode);
+      try {
+        final body = jsonDecode(utf8.decode(res.bodyBytes));
+        final detail = body['detail'] ?? body['message'] ?? 'Error desconocido';
+        throw ApiException(detail.toString(), res.statusCode);
+      } on FormatException {
+        throw ApiException(res.body, res.statusCode);
+      }
     }
   }
 
@@ -67,7 +72,6 @@ class ApiService {
   //  AUTH
   // ════════════════════════════════════════════════════════════
 
-  /// Registra un nuevo usuario. Devuelve el perfil creado.
   Future<Map<String, dynamic>> register({
     required String username,
     required String password,
@@ -75,25 +79,36 @@ class ApiService {
     required String nombre,
     required String apellido,
     String? codigo,
+    String? especializacion,
+    int? semestre,
   }) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/auth/register'),
-      headers: _headers,
+      headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'username': username,
         'password': password,
         'email': email,
         'nombre': nombre,
         'apellido': apellido,
-        if (codigo != null) 'codigo': codigo,
+        if (codigo != null && codigo.isNotEmpty) 'codigo': codigo,
+        'especializacion': especializacion ?? 'Anestesiología',
+        'semestre': semestre ?? 1,
       }),
     );
     _checkStatus(res);
-    return jsonDecode(res.body);
+    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
-  /// Login → guarda el token automáticamente.
-  /// Envía form-data porque el backend usa OAuth2PasswordRequestForm.
+  Future<void> verifyEmail(String token) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/auth/verify-email'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'token': token}),
+    );
+    _checkStatus(res);
+  }
+
   Future<void> login(String username, String password) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/auth/login'),
@@ -101,18 +116,19 @@ class ApiService {
       body: {'username': username, 'password': password},
     );
     _checkStatus(res);
-    final data = jsonDecode(res.body);
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
     await saveToken(data['access_token']);
+    currentUser = await getProfile();
   }
 
-  /// Perfil del usuario autenticado.
   Future<Map<String, dynamic>> getProfile() async {
     final res = await http.get(Uri.parse('$_baseUrl/auth/me'), headers: _headers);
     _checkStatus(res);
-    return jsonDecode(res.body);
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    currentUser = data;
+    return data;
   }
 
-  /// Actualiza nombre, apellido o correo.
   Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> fields) async {
     final res = await http.patch(
       Uri.parse('$_baseUrl/auth/me'),
@@ -120,10 +136,11 @@ class ApiService {
       body: jsonEncode(fields),
     );
     _checkStatus(res);
-    return jsonDecode(res.body);
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    currentUser = data;
+    return data;
   }
 
-  /// Cambiar contraseña (usuario autenticado).
   Future<void> changePassword(String currentPassword, String newPassword) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/auth/change-password'),
@@ -136,41 +153,49 @@ class ApiService {
     _checkStatus(res);
   }
 
-  /// Paso 1: solicitar token de recuperación.
+  Future<void> logoutAll() async {
+    try {
+      await http.post(Uri.parse('$_baseUrl/auth/logout-all'), headers: _headers);
+    } catch (_) {}
+    await clearToken();
+  }
+
   Future<Map<String, dynamic>> forgotPassword(String email) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/auth/forgot-password'),
-      headers: _headers,
+      headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email}),
     );
     _checkStatus(res);
-    return jsonDecode(res.body);
+    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
-  /// Paso 2: usar el token para establecer nueva contraseña.
   Future<void> resetPassword(String token, String newPassword) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/auth/reset-password'),
-      headers: _headers,
+      headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'token': token, 'new_password': newPassword}),
     );
     _checkStatus(res);
   }
 
-  /// Logout local (borra el token).
   Future<void> logout() async => clearToken();
 
   // ════════════════════════════════════════════════════════════
-  //  PROCEDIMIENTOS
+  //  PROCEDIMIENTOS Y CATÁLOGO
   // ════════════════════════════════════════════════════════════
 
-  /// Guarda un nuevo procedimiento con sus items.
+  Future<List<dynamic>> getProcedureTypes() async {
+    final res = await http.get(Uri.parse('$_baseUrl/procedure-types'), headers: _headers);
+    _checkStatus(res);
+    return jsonDecode(utf8.decode(res.bodyBytes));
+  }
+
   Future<Map<String, dynamic>> createProcedure({
     required String grupoPoblacional,
     required String tipoCirugia,
     required String grupoQuirurgico,
-    required int intentos,
-    required int exitos,
+    required String firmaNombre,
     String? comentarioEvaluador,
     String? firmaBase64,
     required List<Map<String, dynamic>> items,
@@ -182,46 +207,47 @@ class ApiService {
         'grupo_poblacional': grupoPoblacional,
         'tipo_cirugia': tipoCirugia,
         'grupo_quirurgico': grupoQuirurgico,
-        'intentos': intentos,
-        'exitos': exitos,
+        'firma_nombre': firmaNombre,
         if (comentarioEvaluador != null) 'comentario_evaluador': comentarioEvaluador,
         if (firmaBase64 != null) 'firma_base64': firmaBase64,
         'items': items,
       }),
     );
     _checkStatus(res);
-    return jsonDecode(res.body);
+    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
-  /// Lista de procedimientos del usuario autenticado.
-  Future<List<dynamic>> getProcedures() async {
-    final res = await http.get(Uri.parse('$_baseUrl/procedures'), headers: _headers);
+  Future<List<dynamic>> getProcedures({
+    String? procedureType,
+    String? grupoQuirurgico,
+    String? evaluador,
+    String? fecha,
+  }) async {
+    final Map<String, String> qParams = {};
+    if (procedureType != null && procedureType.isNotEmpty) qParams['procedure_type'] = procedureType;
+    if (grupoQuirurgico != null && grupoQuirurgico.isNotEmpty) qParams['grupo_quirurgico'] = grupoQuirurgico;
+    if (evaluador != null && evaluador.isNotEmpty) qParams['evaluador'] = evaluador;
+    if (fecha != null && fecha.isNotEmpty) qParams['fecha'] = fecha;
+
+    final uri = Uri.parse('$_baseUrl/procedures').replace(queryParameters: qParams.isEmpty ? null : qParams);
+    final res = await http.get(uri, headers: _headers);
     _checkStatus(res);
-    return jsonDecode(res.body);
+    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
-  /// Datos CUSUM del usuario.
   Future<List<dynamic>> getCusum() async {
-    final res = await http.get(
-      Uri.parse('$_baseUrl/procedures/cusum/data'),
-      headers: _headers,
-    );
+    final res = await http.get(Uri.parse('$_baseUrl/cusum/me'), headers: _headers);
     _checkStatus(res);
-    return jsonDecode(res.body);
+    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
-  /// Métricas del dashboard.
   Future<Map<String, dynamic>> getMetrics() async {
-    final res = await http.get(
-      Uri.parse('$_baseUrl/procedures/metrics/me'),
-      headers: _headers,
-    );
+    final res = await http.get(Uri.parse('$_baseUrl/procedures/metrics/me'), headers: _headers);
     _checkStatus(res);
-    return jsonDecode(res.body);
+    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 }
 
-// ─── Excepción personalizada ────────────────────────────────────
 class ApiException implements Exception {
   final String message;
   final int statusCode;
@@ -231,7 +257,6 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-// ─── Helper global para mostrar errores en pantalla ────────────
 void showApiError(BuildContext context, Object error) {
   final msg = error is ApiException ? error.message : error.toString();
   ScaffoldMessenger.of(context).showSnackBar(

@@ -15,23 +15,39 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _newPassCtrl = TextEditingController();
 
   bool _loading = false;
-  bool _tokenSent = false; // cambia la UI al paso 2
+  bool _tokenSent = false;
+  String? _passwordError;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _tokenCtrl.dispose();
+    _newPassCtrl.dispose();
+    super.dispose();
+  }
 
   // ─── PASO 1: pedir token ──────────────────────────────────────
   Future<void> _requestToken() async {
-    if (_emailCtrl.text.trim().isEmpty) return;
+    final email = _emailCtrl.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Ingresa tu correo electrónico registrado")),
+      );
+      return;
+    }
+
     setState(() => _loading = true);
     try {
-      final res = await ApiService().forgotPassword(_emailCtrl.text.trim());
-      // En desarrollo el backend devuelve el token directamente
-      // para que lo puedas copiar y pegar en el campo.
-      final devToken = res['reset_token'];
+      await ApiService().forgotPassword(email);
       setState(() => _tokenSent = true);
-      if (devToken != null && mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 10),
-            content: SelectableText("🔑 Token (solo dev): $devToken"),
+          const SnackBar(
+            backgroundColor: Color(0xFF1E3A5F),
+            duration: Duration(seconds: 6),
+            content: Text(
+              "Si el correo se encuentra registrado, se enviaron instrucciones con el token de recuperación.",
+            ),
           ),
         );
       }
@@ -42,18 +58,52 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
+  bool _validatePassword(String password) {
+    if (password.length < 12) {
+      setState(() => _passwordError = "La contraseña debe tener al menos 12 caracteres.");
+      return false;
+    }
+    if (!RegExp(r'[A-Z]').hasMatch(password)) {
+      setState(() => _passwordError = "Debe incluir al menos una letra mayúscula.");
+      return false;
+    }
+    if (!RegExp(r'[a-z]').hasMatch(password)) {
+      setState(() => _passwordError = "Debe incluir al menos una letra minúscula.");
+      return false;
+    }
+    if (!RegExp(r'[0-9]').hasMatch(password)) {
+      setState(() => _passwordError = "Debe incluir al menos un número.");
+      return false;
+    }
+    setState(() => _passwordError = null);
+    return true;
+  }
+
   // ─── PASO 2: resetear contraseña ──────────────────────────────
   Future<void> _resetPassword() async {
-    if (_tokenCtrl.text.trim().isEmpty || _newPassCtrl.text.trim().isEmpty) return;
+    final token = _tokenCtrl.text.trim();
+    final newPassword = _newPassCtrl.text;
+
+    if (token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Ingresa el token de recuperación")),
+      );
+      return;
+    }
+
+    if (!_validatePassword(newPassword)) {
+      return;
+    }
+
     setState(() => _loading = true);
     try {
-      await ApiService().resetPassword(
-        _tokenCtrl.text.trim(),
-        _newPassCtrl.text.trim(),
-      );
+      await ApiService().resetPassword(token, newPassword);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("✅ Contraseña restablecida. Inicia sesión.")),
+        const SnackBar(
+          backgroundColor: Colors.green,
+          content: Text("✅ Contraseña restablecida exitosamente. Inicia sesión."),
+        ),
       );
       Navigator.pop(context);
     } catch (e) {
@@ -73,14 +123,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         backgroundColor: azul,
         foregroundColor: Colors.white,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!_tokenSent) ...[
-              const Text("Ingresa tu correo registrado y te enviaremos un token de recuperación.",
-                  style: TextStyle(fontSize: 15)),
+              const Text(
+                "Ingresa tu correo institucional registrado y te enviaremos un token seguro de recuperación.",
+                style: TextStyle(fontSize: 15, height: 1.4),
+              ),
               const SizedBox(height: 20),
               TextField(
                 controller: _emailCtrl,
@@ -100,13 +152,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 child: _loading
-                    ? const SizedBox(height: 20, width: 20,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
                     : const Text("Solicitar token"),
               ),
             ] else ...[
-              const Text("Ingresa el token recibido y tu nueva contraseña.",
-                  style: TextStyle(fontSize: 15)),
+              const Text(
+                "Ingresa el token recibido (por correo o registro institucional) y tu nueva contraseña segura.",
+                style: TextStyle(fontSize: 15, height: 1.4),
+              ),
               const SizedBox(height: 20),
               TextField(
                 controller: _tokenCtrl,
@@ -120,10 +177,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               TextField(
                 controller: _newPassCtrl,
                 obscureText: true,
-                decoration: const InputDecoration(
+                onChanged: _validatePassword,
+                decoration: InputDecoration(
                   labelText: "Nueva contraseña",
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.lock_outline),
+                  errorText: _passwordError,
+                  helperText: "Mínimo 12 caracteres, mayúscula, minúscula y número",
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.lock_outline),
                 ),
               ),
               const SizedBox(height: 20),
@@ -135,13 +195,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 child: _loading
-                    ? const SizedBox(height: 20, width: 20,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
                     : const Text("Restablecer contraseña"),
               ),
               TextButton(
                 onPressed: () => setState(() => _tokenSent = false),
-                child: const Text("← Volver"),
+                child: const Text("← Volver a solicitar"),
               ),
             ],
           ],

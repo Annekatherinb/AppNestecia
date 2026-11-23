@@ -14,13 +14,13 @@ class _StudentRegistrationScreenState
     extends State<StudentRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController nombre    = TextEditingController();
-  final TextEditingController apellido  = TextEditingController();
-  final TextEditingController codigo    = TextEditingController();
-  final TextEditingController semestre  = TextEditingController();
-  final TextEditingController correo    = TextEditingController();
-  final TextEditingController usuario   = TextEditingController();
-  final TextEditingController contrasena = TextEditingController();
+  final TextEditingController nombre      = TextEditingController();
+  final TextEditingController apellido    = TextEditingController();
+  final TextEditingController codigo      = TextEditingController();
+  final TextEditingController semestre    = TextEditingController();
+  final TextEditingController correo      = TextEditingController();
+  final TextEditingController usuario     = TextEditingController();
+  final TextEditingController contrasena   = TextEditingController();
 
   bool _hidePassword = true;
   bool _loading = false;
@@ -37,7 +37,25 @@ class _StudentRegistrationScreenState
     super.dispose();
   }
 
-  // ─── REGISTRO EN BACKEND ────────────────────────────────────
+  // ─── VALIDAR POLÍTICA DE CONTRASEÑA (VULN-05) ─────────────────
+  String? _validarContrasena(String? v) {
+    final val = (v ?? "").trim();
+    if (val.length < 12) {
+      return "La contraseña debe tener al menos 12 caracteres.";
+    }
+    if (!RegExp(r"[A-Z]").hasMatch(val)) {
+      return "Debe contener al menos una letra mayúscula.";
+    }
+    if (!RegExp(r"[a-z]").hasMatch(val)) {
+      return "Debe contener al menos una letra minúscula.";
+    }
+    if (!RegExp(r"\d").hasMatch(val)) {
+      return "Debe contener al menos un número.";
+    }
+    return null;
+  }
+
+  // ─── REGISTRO EN BACKEND (F1) ────────────────────────────────
   Future<void> _registrarEstudiante() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -51,16 +69,100 @@ class _StudentRegistrationScreenState
         nombre:   nombre.text.trim(),
         apellido: apellido.text.trim(),
         codigo:   codigo.text.trim().isEmpty ? null : codigo.text.trim(),
+        semestre: int.tryParse(semestre.text.trim()) ?? 1,
       );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("✅ Cuenta creada. Ya puedes iniciar sesión."),
-          backgroundColor: Colors.green,
-        ),
+
+      // Diálogo de activación por correo
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) {
+          final tokenCtrl = TextEditingController();
+          bool verifying = false;
+
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                title: const Row(
+                  children: [
+                    Icon(Icons.mark_email_read_outlined, color: Color(0xFF00205B)),
+                    SizedBox(width: 8),
+                    Text("Revisa tu correo"),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Hemos registrado tu cuenta. Revisa tu correo (${correo.text.trim()}) para activar tu cuenta.",
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: tokenCtrl,
+                      decoration: const InputDecoration(
+                        labelText: "Código / Token de verificación",
+                        border: OutlineInputBorder(),
+                        hintText: "Pega el código aquí",
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: verifying
+                        ? null
+                        : () => Navigator.pop(ctx),
+                    child: const Text("Lo haré después"),
+                  ),
+                  ElevatedButton(
+                    onPressed: verifying
+                        ? null
+                        : () async {
+                            final tok = tokenCtrl.text.trim();
+                            if (tok.isEmpty) return;
+                            setDialogState(() => verifying = true);
+                            try {
+                              await ApiService().verifyEmail(tok);
+                              if (!context.mounted) return;
+                              Navigator.pop(ctx);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text("✅ Cuenta activada exitosamente. Ya puedes iniciar sesión."),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            } catch (e) {
+                              if (context.mounted) showApiError(context, e);
+                            } finally {
+                              setDialogState(() => verifying = false);
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00205B),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: verifying
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text("Activar cuenta"),
+                  ),
+                ],
+              );
+            },
+          );
+        },
       );
-      Navigator.pop(context); // vuelve al login
+
+      if (!mounted) return;
+      Navigator.pop(context); // Vuelve al login
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -87,7 +189,6 @@ class _StudentRegistrationScreenState
           autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(
             children: [
-              // ── Nombre ──────────────────────────────────────
               _input(
                 "Nombre",
                 nombre,
@@ -97,8 +198,6 @@ class _StudentRegistrationScreenState
                   return null;
                 },
               ),
-
-              // ── Apellido ─────────────────────────────────────
               _input(
                 "Apellido",
                 apellido,
@@ -108,8 +207,6 @@ class _StudentRegistrationScreenState
                   return null;
                 },
               ),
-
-              // ── Código ───────────────────────────────────────
               _input(
                 "Código de estudiante (opcional)",
                 codigo,
@@ -117,8 +214,6 @@ class _StudentRegistrationScreenState
                 maxLength: 10,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               ),
-
-              // ── Semestre ─────────────────────────────────────
               _input(
                 "Semestre",
                 semestre,
@@ -126,14 +221,12 @@ class _StudentRegistrationScreenState
                 maxLength: 2,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 validator: (v) {
-                  if ((v ?? "").trim().isEmpty) return null; // opcional
+                  if ((v ?? "").trim().isEmpty) return null;
                   final n = int.tryParse(v!.trim());
                   if (n == null || n < 1 || n > 16) return "Semestre inválido";
                   return null;
                 },
               ),
-
-              // ── Correo ───────────────────────────────────────
               _input(
                 "Correo electrónico",
                 correo,
@@ -145,8 +238,6 @@ class _StudentRegistrationScreenState
                   return null;
                 },
               ),
-
-              // ── Usuario ──────────────────────────────────────
               _input(
                 "Usuario",
                 usuario,
@@ -155,13 +246,8 @@ class _StudentRegistrationScreenState
                   return null;
                 },
               ),
-
-              // ── Contraseña ───────────────────────────────────
               _passwordInput(),
-
               const SizedBox(height: 20),
-
-              // ── Botón registrar ──────────────────────────────
               ElevatedButton(
                 onPressed: _loading ? null : _registrarEstudiante,
                 style: ElevatedButton.styleFrom(
@@ -178,10 +264,7 @@ class _StudentRegistrationScreenState
                       )
                     : const Text("Registrar"),
               ),
-
               const SizedBox(height: 10),
-
-              // ── Volver al login ──────────────────────────────
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text(
@@ -199,20 +282,16 @@ class _StudentRegistrationScreenState
     );
   }
 
-  // ─── WIDGETS HELPERS ────────────────────────────────────────
-
   Widget _passwordInput() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: contrasena,
         obscureText: _hidePassword,
-        validator: (v) {
-          if ((v ?? "").trim().length < 6) return "Mínimo 6 caracteres";
-          return null;
-        },
+        validator: _validarContrasena,
         decoration: InputDecoration(
           labelText: "Contraseña",
+          helperText: "Mínimo 12 caracteres, con mayúscula, minúscula y número",
           border: const OutlineInputBorder(),
           suffixIcon: IconButton(
             onPressed: () =>

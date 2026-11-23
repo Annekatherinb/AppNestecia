@@ -1,0 +1,15 @@
+.dart_tool
+.idea
+.vscode
+build
+android
+ios
+linux
+macos
+windows
+web
+*.mp4
+*.sql
+*.xlsx
+*.pdf
+.git

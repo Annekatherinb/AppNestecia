@@ -50,6 +50,7 @@ dependencies:
   fl_chart: ^0.66.2
   http: ^1.2.1        
   shared_preferences: ^2.2.3
+  flutter_secure_storage: ^9.2.2
   #firebase_core: ^2.31.0
   #cloud_firestore: ^4.14.0
 

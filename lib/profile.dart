@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'login.dart';
+import 'services/api_service.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -9,43 +11,129 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  String nombre = "Juan";
-  String apellido = "Pérez Gómez";
-  String codigo = "202312345";
-  String correo = "juan.perez@javeriana.edu.co";
-  String especializacion = "Anestesiología";
-  String semestre = "3";
-  String fechaIngreso = "Agosto 2023";
-
-  Map<String, int> procedimientos = {
-    "Intubaciones": 25,
-    "Anestesias Generales": 18,
-    "Bloqueos Regionales": 12,
-    "Anestesias Locales": 5,
-  };
-
+  bool _loading = true;
+  bool _saving = false;
   bool editando = false;
   double _editBtnScale = 1.0;
-  bool _desvaneciendo = false;
 
   final TextEditingController _nombreCtrl = TextEditingController();
   final TextEditingController _apellidoCtrl = TextEditingController();
   final TextEditingController _correoCtrl = TextEditingController();
 
+  Map<String, dynamic>? _user;
+
   @override
   void initState() {
     super.initState();
-    _nombreCtrl.text = nombre;
-    _apellidoCtrl.text = apellido;
-    _correoCtrl.text = correo;
+    _loadUserProfile();
+  }
+
+  @override
+  void dispose() {
+    _nombreCtrl.dispose();
+    _apellidoCtrl.dispose();
+    _correoCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadUserProfile() async {
+    setState(() => _loading = true);
+    try {
+      final data = await ApiService().getProfile();
+      setState(() {
+        _user = data;
+        _nombreCtrl.text = data['nombre'] ?? '';
+        _apellidoCtrl.text = data['apellido'] ?? '';
+        _correoCtrl.text = data['email'] ?? '';
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        showApiError(context, e);
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _guardarCambios() async {
+    setState(() => _saving = true);
+    try {
+      final updated = await ApiService().updateProfile({
+        "nombre": _nombreCtrl.text.trim(),
+        "apellido": _apellidoCtrl.text.trim(),
+        "email": _correoCtrl.text.trim(),
+      });
+      setState(() {
+        _user = updated;
+        editando = false;
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("✅ Perfil actualizado correctamente"), backgroundColor: Colors.green),
+      );
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _cerrarSesion() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text("¿Cerrar sesión?"),
+        content: const Text("Se cerrará la sesión actual en este dispositivo."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text("Cancelar"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text("Sí, salir", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmado == true) {
+      // VULN-07: Logout real y limpieza de almacenamiento seguro y memoria
+      await ApiService().logout();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text("Perfil del Usuario", style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
+          backgroundColor: const Color(0XFFFAF3DD),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final nombre = _user?['nombre'] ?? '';
+    final apellido = _user?['apellido'] ?? '';
+    final codigo = _user?['codigo'] ?? 'Sin código';
+    final correo = _user?['email'] ?? '';
+    final especializacion = _user?['especializacion'] ?? 'Anestesiología';
+    final semestre = _user?['semestre']?.toString() ?? '1';
+    final fechaIngreso = _user?['fecha_ingreso'] ?? (_user?['created_at'] != null ? _user!['created_at'].toString().split('T')[0] : 'No registrada');
+    final rol = _user?['rol'] ?? 'estudiante';
+
     return Scaffold(
-      backgroundColor: const Color(0xFFECECEC), // Gris claro
+      backgroundColor: const Color(0xFFECECEC),
       appBar: AppBar(
-        backgroundColor:  Color(0XFFFAF3DD), // Color crema
+        backgroundColor: const Color(0XFFFAF3DD),
         foregroundColor: Colors.black87,
         elevation: 2,
         title: Text("Perfil del Usuario", style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
@@ -54,14 +142,11 @@ class _ProfilePageState extends State<ProfilePage> {
             onTapDown: (_) => setState(() => _editBtnScale = 0.9),
             onTapUp: (_) {
               setState(() => _editBtnScale = 1.0);
-              setState(() {
-                if (editando) {
-                  nombre = _nombreCtrl.text;
-                  apellido = _apellidoCtrl.text;
-                  correo = _correoCtrl.text;
-                }
-                editando = !editando;
-              });
+              if (editando) {
+                _guardarCambios();
+              } else {
+                setState(() => editando = true);
+              }
             },
             onTapCancel: () => setState(() => _editBtnScale = 1.0),
             child: AnimatedScale(
@@ -71,152 +156,107 @@ class _ProfilePageState extends State<ProfilePage> {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: CircleAvatar(
                   backgroundColor: editando ? Colors.green[400] : Colors.blueGrey,
-                  child: Icon(
-                    editando ? Icons.save : Icons.edit,
-                    color: Colors.white,
-                  ),
+                  child: _saving
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Icon(editando ? Icons.save : Icons.edit, color: Colors.white),
                 ),
               ),
             ),
           ),
           IconButton(
-            onPressed: () async {
-              final confirmado = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  backgroundColor: Colors.white,
-                  title: const Text("¿Cerrar sesión?"),
-                  content: const Text("¿Estás seguro de que deseas salir?"),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text("Cancelar"),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text("Sí, salir", style: TextStyle(color: Colors.red)),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmado == true) {
-                if (!mounted) return;
-                setState(() => _desvaneciendo = true);
-                await Future.delayed(const Duration(milliseconds: 700));
-                if (!mounted) return;
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              }
-            },
-            icon: const Icon(Icons.logout),
-            color: Colors.red,
+            icon: const Icon(Icons.logout, color: Colors.redAccent),
+            tooltip: "Cerrar sesión",
+            onPressed: _cerrarSesion,
           ),
         ],
       ),
-      body: AnimatedOpacity(
-        opacity: _desvaneciendo ? 0 : 1,
-        duration: const Duration(milliseconds: 600),
-        child: IgnorePointer(
-          ignoring: _desvaneciendo,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Image.asset(
-                  'assets/images/JAVE.png',
-                  height: 150,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Center(
+              child: CircleAvatar(
+                radius: 50,
+                backgroundColor: const Color(0xFF00205B),
+                child: Text(
+                  nombre.isNotEmpty ? nombre[0].toUpperCase() : 'U',
+                  style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 20),
-                _buildTextField("Nombre", _nombreCtrl),
-                _buildTextField("Apellido", _apellidoCtrl),
-                _buildInfo("Código de Estudiante", codigo),
-                _buildTextField("Correo Electrónico", _correoCtrl),
-                _buildInfo("Especialización", "$especializacion - Semestre $semestre"),
-                _buildInfo("Fecha de Ingreso", fechaIngreso),
-                const SizedBox(height: 24),
-                const Divider(thickness: 1.2),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    "Procedimientos Realizados:",
-                    style: GoogleFonts.rubik(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[800],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                for (var entry in procedimientos.entries)
-                  _buildInfo(entry.key, "${entry.value}"),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+            Text(
+              "$nombre $apellido",
+              style: GoogleFonts.rubik(fontSize: 22, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              "Rol: ${rol.toUpperCase()}",
+              style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey[700]),
+            ),
+            const SizedBox(height: 20),
+            Card(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              elevation: 4,
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    if (editando) ...[
+                      TextField(
+                        controller: _nombreCtrl,
+                        decoration: const InputDecoration(labelText: "Nombre", border: OutlineInputBorder()),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _apellidoCtrl,
+                        decoration: const InputDecoration(labelText: "Apellido", border: OutlineInputBorder()),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _correoCtrl,
+                        decoration: const InputDecoration(labelText: "Correo electrónico", border: OutlineInputBorder()),
+                      ),
+                    ] else ...[
+                      _infoRow(Icons.person, "Nombre", "$nombre $apellido"),
+                      const Divider(),
+                      _infoRow(Icons.badge, "Código estudiante", codigo),
+                      const Divider(),
+                      _infoRow(Icons.email, "Correo", correo),
+                      const Divider(),
+                      _infoRow(Icons.school, "Especialización", especializacion),
+                      const Divider(),
+                      _infoRow(Icons.timeline, "Semestre", semestre),
+                      const Divider(),
+                      _infoRow(Icons.calendar_today, "Fecha de ingreso", fechaIngreso.toString()),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildInfo(String title, String value) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          )
-        ],
-      ),
-      child: Column(
+  Widget _infoRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.rubik(color: Colors.grey[600], fontSize: 14)),
-          const SizedBox(height: 4),
-          Text(value, style: GoogleFonts.rubik(fontSize: 16, fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTextField(String title, TextEditingController controller) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.08),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: GoogleFonts.rubik(color: Colors.grey[600], fontSize: 14)),
-          const SizedBox(height: 4),
-          editando
-              ? TextField(
-            controller: controller,
-            style: GoogleFonts.rubik(color: Colors.black87),
-            cursorColor: Colors.cyan,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              isDense: true,
+          Icon(icon, color: const Color(0xFF00205B), size: 22),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 2),
+                Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ],
             ),
-          )
-              : Text(
-            controller.text,
-            style: GoogleFonts.rubik(fontSize: 16, fontWeight: FontWeight.w500),
           ),
         ],
       ),

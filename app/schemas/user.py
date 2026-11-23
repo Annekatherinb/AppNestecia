@@ -1,51 +1,76 @@
+import re
 from pydantic import BaseModel, EmailStr, field_validator
 from typing import Optional
 from datetime import date
 
+COMMON_PASSWORDS = {
+    "123456", "password", "12345678", "qwerty", "123456789",
+    "12345", "1234", "111111", "1234567", "dragon",
+    "admin", "administrator", "password123", "contraseña",
+    "javeriana", "javerianacali", "anestesia", "appnestecia",
+}
+
+def validate_password_complexity(v: str) -> str:
+    if len(v) < 12:
+        raise ValueError("La contraseña debe tener al menos 12 caracteres.")
+    if v.lower() in COMMON_PASSWORDS:
+        raise ValueError("La contraseña elegida es demasiado común o predecible.")
+    if not re.search(r"[A-Z]", v):
+        raise ValueError("La contraseña debe contener al menos una letra mayúscula.")
+    if not re.search(r"[a-z]", v):
+        raise ValueError("La contraseña debe contener al menos una letra minúscula.")
+    if not re.search(r"\d", v):
+        raise ValueError("La contraseña debe contener al menos un número.")
+    return v
+
+
 # ─── Registro ──────────────────────────────────────────────────
 class UserRegister(BaseModel):
-    username:       str
-    email:          EmailStr
-    password:       str
-    nombre:         str
-    apellido:       str
-    codigo:         Optional[str] = None
+    username:        str
+    email:           EmailStr
+    password:        str
+    nombre:          str
+    apellido:        str
+    codigo:          Optional[str] = None
     especializacion: Optional[str] = "Anestesiología"
-    semestre:       Optional[int] = 1
-    fecha_ingreso:  Optional[date] = None
+    semestre:        Optional[int] = 1
+    fecha_ingreso:   Optional[date] = None
 
     @field_validator("password")
     @classmethod
     def password_strength(cls, v):
-        if len(v) < 6:
-            raise ValueError("La contraseña debe tener al menos 6 caracteres")
-        return v
+        return validate_password_complexity(v)
+
 
 # ─── Login ─────────────────────────────────────────────────────
 class UserLogin(BaseModel):
     username: str
     password: str
 
+
 # ─── Respuesta token ───────────────────────────────────────────
 class TokenResponse(BaseModel):
     access_token: str
     token_type:   str = "bearer"
 
+
 # ─── Perfil público ────────────────────────────────────────────
 class UserProfile(BaseModel):
-    id:             int
-    username:       str
-    email:          str
-    nombre:         str
-    apellido:       str
-    codigo:         Optional[str]
-    especializacion: Optional[str]
-    semestre:       Optional[int]
-    fecha_ingreso:  Optional[date]
-    rol:            str
+    id:              int
+    username:        str
+    email:           str
+    nombre:          str
+    apellido:        str
+    codigo:          Optional[str] = None
+    especializacion: Optional[str] = "Anestesiología"
+    semestre:        Optional[int] = 1
+    fecha_ingreso:   Optional[date] = None
+    rol:             str
+    email_verified:  bool = False
 
     class Config:
         from_attributes = True
+
 
 # ─── Cambiar contraseña (autenticado) ──────────────────────────
 class ChangePassword(BaseModel):
@@ -55,13 +80,13 @@ class ChangePassword(BaseModel):
     @field_validator("new_password")
     @classmethod
     def password_strength(cls, v):
-        if len(v) < 6:
-            raise ValueError("La nueva contraseña debe tener al menos 6 caracteres")
-        return v
+        return validate_password_complexity(v)
+
 
 # ─── Solicitar reset (olvidé contraseña) ───────────────────────
 class ForgotPassword(BaseModel):
     email: EmailStr
+
 
 # ─── Resetear con token ────────────────────────────────────────
 class ResetPassword(BaseModel):
@@ -71,14 +96,16 @@ class ResetPassword(BaseModel):
     @field_validator("new_password")
     @classmethod
     def password_strength(cls, v):
-        if len(v) < 6:
-            raise ValueError("La nueva contraseña debe tener al menos 6 caracteres")
-        return v
+        return validate_password_complexity(v)
+
+
+# ─── Verificación de correo ────────────────────────────────────
+class VerifyEmailRequest(BaseModel):
+    token: str
+
 
 # ─── Actualizar perfil ─────────────────────────────────────────
 class UserUpdate(BaseModel):
-    nombre:         Optional[str] = None
-    apellido:       Optional[str] = None
-    email:          Optional[EmailStr] = None
-    especializacion: Optional[str] = None
-    semestre:       Optional[int] = None
+    nombre:   Optional[str] = None
+    apellido: Optional[str] = None
+    email:    Optional[EmailStr] = None

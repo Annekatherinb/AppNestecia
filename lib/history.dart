@@ -1,4 +1,4 @@
-// lib/history.dart  ← reemplaza tu archivo actual
+// lib/history.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'Register.dart';
@@ -17,6 +17,9 @@ class _HistoryPageState extends State<HistoryPage> {
   bool _loading = true;
   bool sortDescending = true;
   String? selectedGrupo;
+  DateTime? selectedFecha;
+  String evaluadorQuery = "";
+  final TextEditingController _evaluadorController = TextEditingController();
   String? expandedId;
 
   List<Map<String, dynamic>> _procedures = [];
@@ -35,14 +38,22 @@ class _HistoryPageState extends State<HistoryPage> {
     _loadProcedures();
   }
 
+  @override
+  void dispose() {
+    _evaluadorController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadProcedures() async {
     setState(() => _loading = true);
     try {
       final data = await ApiService().getProcedures();
-      setState(() {
-        _procedures = List<Map<String, dynamic>>.from(data);
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _procedures = List<Map<String, dynamic>>.from(data);
+          _loading = false;
+        });
+      }
     } catch (e) {
       if (mounted) {
         showApiError(context, e);
@@ -51,16 +62,52 @@ class _HistoryPageState extends State<HistoryPage> {
     }
   }
 
+  void _clearAllFilters() {
+    setState(() {
+      selectedGrupo = null;
+      selectedFecha = null;
+      evaluadorQuery = "";
+      _evaluadorController.clear();
+    });
+  }
+
+  bool get _hasActiveFilters =>
+      selectedGrupo != null || selectedFecha != null || evaluadorQuery.trim().isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
+    // Aplicar los 3 filtros combinados
     List<Map<String, dynamic>> filtered = _procedures.where((p) {
-      if (selectedGrupo == null) return true;
-      return p['grupo_quirurgico'] == selectedGrupo;
+      // 1. Filtro por grupo de intervención
+      if (selectedGrupo != null && p['grupo_quirurgico'] != selectedGrupo) {
+        return false;
+      }
+
+      // 2. Filtro por evaluador (docente)
+      if (evaluadorQuery.trim().isNotEmpty) {
+        final doc = (p['firma_nombre'] ?? '').toString().toLowerCase();
+        if (!doc.contains(evaluadorQuery.trim().toLowerCase())) {
+          return false;
+        }
+      }
+
+      // 3. Filtro por fecha específica
+      if (selectedFecha != null) {
+        final pDateStr = (p['fecha'] ?? '').toString();
+        final target =
+            "${selectedFecha!.year.toString().padLeft(4, '0')}-${selectedFecha!.month.toString().padLeft(2, '0')}-${selectedFecha!.day.toString().padLeft(2, '0')}";
+        if (!pDateStr.startsWith(target)) {
+          return false;
+        }
+      }
+
+      return true;
     }).toList();
 
+    // Ordenamiento por fecha
     filtered.sort((a, b) {
-      final da = DateTime.parse(a['fecha']);
-      final db = DateTime.parse(b['fecha']);
+      final da = DateTime.tryParse(a['fecha'] ?? '') ?? DateTime(1970);
+      final db = DateTime.tryParse(b['fecha'] ?? '') ?? DateTime(1970);
       return sortDescending ? db.compareTo(da) : da.compareTo(db);
     });
 
@@ -76,11 +123,12 @@ class _HistoryPageState extends State<HistoryPage> {
         ),
         actions: [
           IconButton(
+            tooltip: sortDescending ? "Más recientes primero" : "Más antiguos primero",
             icon: Icon(sortDescending ? Icons.arrow_downward : Icons.arrow_upward, color: Colors.white),
             onPressed: () => setState(() => sortDescending = !sortDescending),
           ),
-          // Botón refrescar
           IconButton(
+            tooltip: "Refrescar",
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _loadProcedures,
           ),
@@ -88,44 +136,189 @@ class _HistoryPageState extends State<HistoryPage> {
       ),
       body: Column(
         children: [
-          // ─── Filtro ───────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.all(16),
+          // ─── Panel de Filtros Combinables ─────────────────────
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.filter_list),
-                  label: Text(selectedGrupo ?? "Filtrar por grupo de intervención"),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black87,
-                    side: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  onPressed: _openGrupoSelector,
-                ),
-                if (selectedGrupo != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Chip(
-                      label: Text(selectedGrupo!),
-                      deleteIcon: const Icon(Icons.close),
-                      onDeleted: () => setState(() => selectedGrupo = null),
+                // Fila de búsqueda por evaluador
+                TextField(
+                  controller: _evaluadorController,
+                  onChanged: (val) => setState(() => evaluadorQuery = val),
+                  decoration: InputDecoration(
+                    hintText: "Buscar por evaluador (docente)...",
+                    hintStyle: TextStyle(fontSize: 13, color: Colors.grey[500]),
+                    prefixIcon: const Icon(Icons.person_search, size: 20),
+                    suffixIcon: evaluadorQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _evaluadorController.clear();
+                              setState(() => evaluadorQuery = "");
+                            },
+                          )
+                        : null,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
                     ),
+                    filled: true,
+                    fillColor: Colors.grey[50],
                   ),
+                ),
+                const SizedBox(height: 10),
+
+                // Fila con botones de Grupo y Fecha
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.filter_alt, size: 16),
+                        label: Text(
+                          selectedGrupo ?? "Grupo intervención",
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: selectedGrupo != null ? FontWeight.bold : FontWeight.normal,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: selectedGrupo != null ? primaryColor : Colors.black87,
+                          backgroundColor: selectedGrupo != null ? primaryColor.withOpacity(0.08) : Colors.white,
+                          side: BorderSide(
+                            color: selectedGrupo != null ? primaryColor : Colors.grey.shade300,
+                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                        ),
+                        onPressed: _openGrupoSelector,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        label: Text(
+                          selectedFecha != null
+                              ? "${selectedFecha!.year}/${selectedFecha!.month.toString().padLeft(2, '0')}/${selectedFecha!.day.toString().padLeft(2, '0')}"
+                              : "Fecha específica",
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: selectedFecha != null ? FontWeight.bold : FontWeight.normal,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: selectedFecha != null ? primaryColor : Colors.black87,
+                          backgroundColor: selectedFecha != null ? primaryColor.withOpacity(0.08) : Colors.white,
+                          side: BorderSide(
+                            color: selectedFecha != null ? primaryColor : Colors.grey.shade300,
+                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                        ),
+                        onPressed: _pickFecha,
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Chips de filtros activos y botón limpiar
+                if (_hasActiveFilters) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (selectedGrupo != null)
+                        Chip(
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: primaryColor.withOpacity(0.12),
+                          label: Text("Grupo: $selectedGrupo", style: const TextStyle(fontSize: 11)),
+                          deleteIcon: const Icon(Icons.close, size: 14),
+                          onDeleted: () => setState(() => selectedGrupo = null),
+                        ),
+                      if (selectedFecha != null)
+                        Chip(
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: primaryColor.withOpacity(0.12),
+                          label: Text(
+                            "Fecha: ${selectedFecha!.year}/${selectedFecha!.month.toString().padLeft(2, '0')}/${selectedFecha!.day.toString().padLeft(2, '0')}",
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          deleteIcon: const Icon(Icons.close, size: 14),
+                          onDeleted: () => setState(() => selectedFecha = null),
+                        ),
+                      if (evaluadorQuery.trim().isNotEmpty)
+                        Chip(
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: primaryColor.withOpacity(0.12),
+                          label: Text("Evaluador: $evaluadorQuery", style: const TextStyle(fontSize: 11)),
+                          deleteIcon: const Icon(Icons.close, size: 14),
+                          onDeleted: () {
+                            _evaluadorController.clear();
+                            setState(() => evaluadorQuery = "");
+                          },
+                        ),
+                      TextButton(
+                        onPressed: _clearAllFilters,
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const Text("Limpiar todo", style: TextStyle(fontSize: 11, color: Colors.redAccent)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
 
-          // ─── Lista ────────────────────────────────────────────
+          // ─── Lista de Procedimientos ──────────────────────────
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                    ? const Center(child: Text("No hay registros"))
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.assignment_outlined, size: 54, color: Colors.grey[400]),
+                              const SizedBox(height: 12),
+                              Text(
+                                _hasActiveFilters
+                                    ? "No hay procedimientos que coincidan con los filtros"
+                                    : "No hay registros de procedimientos",
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 14),
+                              ),
+                              if (_hasActiveFilters) ...[
+                                const SizedBox(height: 8),
+                                TextButton.icon(
+                                  icon: const Icon(Icons.clear_all),
+                                  label: const Text("Restablecer filtros"),
+                                  onPressed: _clearAllFilters,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      )
                     : RefreshIndicator(
                         onRefresh: _loadProcedures,
                         child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
                           itemCount: filtered.length,
                           itemBuilder: (context, i) => _procedureCard(filtered[i]),
                         ),
@@ -150,60 +343,157 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Widget _procedureCard(Map<String, dynamic> p) {
     final id = p['id'].toString();
+    final codigoCaso = p['codigo_caso'] ?? 'PROC$id';
     final isExpanded = expandedId == id;
-    final fecha = DateTime.parse(p['fecha']);
+    final fecha = DateTime.tryParse(p['fecha'] ?? '') ?? DateTime.now();
     final tipo = p['tipo_cirugia'] ?? '';
+    final isLegacy = p['legacy'] == true;
+    final evaluador = p['firma_nombre'] ?? 'Sin evaluador';
+    final items = (p['items'] as List?)?.cast<Map<String, dynamic>>() ?? [];
 
     return GestureDetector(
       onTap: () => setState(() => expandedId = isExpanded ? null : id),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 250),
         curve: Curves.easeInOut,
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(18),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(blurRadius: 10, color: Colors.grey.withOpacity(0.1))],
+          borderRadius: BorderRadius.circular(14),
+          border: isExpanded ? Border.all(color: primaryColor.withOpacity(0.4), width: 1.5) : null,
+          boxShadow: [
+            BoxShadow(
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+              color: Colors.black.withOpacity(0.05),
+            )
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Fila superior: Código Caso + Badges (Tipo + Legacy)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(p['grupo_quirurgico'] ?? '',
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 17)),
+                Row(
+                  children: [
+                    Text(
+                      codigoCaso,
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: primaryColor,
+                      ),
+                    ),
+                    if (isLegacy) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade100,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: Colors.amber.shade400, width: 0.8),
+                        ),
+                        child: Text(
+                          "Legacy",
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.amber.shade900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 _badge(tipo),
               ],
             ),
             const SizedBox(height: 6),
-            Text("${fecha.year}/${fecha.month.toString().padLeft(2,'0')}/${fecha.day.toString().padLeft(2,'0')} "
-                "${fecha.hour}:${fecha.minute.toString().padLeft(2,'0')}",
-                style: const TextStyle(color: Colors.grey)),
 
+            // Grupo quirúrgico
+            Text(
+              p['grupo_quirurgico'] ?? 'Sin grupo quirúrgico',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 16),
+            ),
+            const SizedBox(height: 4),
+
+            // Evaluador y Fecha
+            Row(
+              children: [
+                Icon(Icons.person_outline, size: 14, color: Colors.grey[600]),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    evaluador,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                  ),
+                ),
+                Icon(Icons.access_time, size: 14, color: Colors.grey[500]),
+                const SizedBox(width: 4),
+                Text(
+                  "${fecha.year}/${fecha.month.toString().padLeft(2, '0')}/${fecha.day.toString().padLeft(2, '0')} ${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}",
+                  style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                ),
+              ],
+            ),
+
+            // Despliegue de detalle expandido
             AnimatedCrossFade(
               firstChild: const SizedBox.shrink(),
               secondChild: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 14),
-                  const Divider(),
+                  const SizedBox(height: 12),
+                  const Divider(height: 1),
                   const SizedBox(height: 10),
-                  _detailRow("ID del procedimiento", id),
+                  _detailRow("ID del procedimiento", codigoCaso),
                   _detailRow("Grupo poblacional", p['grupo_poblacional'] ?? ''),
                   _detailRow("Tipo de cirugía", tipo),
-                  _detailRow("Intentos", p['intentos'].toString()),
-                  _detailRow("Éxitos", p['exitos'].toString()),
-                  if (p['comentario_evaluador'] != null)
+                  _detailRow("Evaluador (Docente)", evaluador),
+                  if (p['comentario_evaluador'] != null &&
+                      p['comentario_evaluador'].toString().trim().isNotEmpty)
                     _detailRow("Comentario", p['comentario_evaluador']),
+
+                  const SizedBox(height: 8),
+                  Text(
+                    "Procedimientos realizados:",
+                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 13, color: primaryColor),
+                  ),
                   const SizedBox(height: 6),
+
+                  if (items.isNotEmpty)
+                    ...items.map((item) => _itemAttemptTile(item))
+                  else if (isLegacy)
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("Registro migrado (resumen anterior)",
+                              style: TextStyle(fontSize: 12, color: Colors.grey[700])),
+                          const SizedBox(height: 4),
+                          Text("Intentos: ${p['intentos'] ?? 1}  •  Éxitos: ${p['exitos'] ?? 0}",
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                        ],
+                      ),
+                    )
+                  else
+                    const Text("Sin intentos registrados.", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 4),
                 ],
               ),
               crossFadeState: isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-              duration: const Duration(milliseconds: 300),
+              duration: const Duration(milliseconds: 250),
             ),
           ],
         ),
@@ -211,29 +501,135 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
+  Widget _itemAttemptTile(Map<String, dynamic> item) {
+    final bool exito = item['exito'] == 1 || item['exito'] == true;
+    final String nombre = item['nombre'] ?? item['procedure_type'] ?? 'Procedimiento';
+    final int intentos = item['num_intentos'] ?? 1;
+    final String? tecnica = item['tecnica'];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: exito ? Colors.green.withOpacity(0.05) : Colors.red.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: exito ? Colors.green.shade300 : Colors.red.shade300,
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            exito ? Icons.check_circle : Icons.cancel,
+            size: 18,
+            color: exito ? Colors.green.shade700 : Colors.red.shade700,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nombre,
+                  style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                Row(
+                  children: [
+                    Text(
+                      "Intentos: $intentos",
+                      style: TextStyle(fontSize: 11, color: Colors.grey[700]),
+                    ),
+                    if (tecnica != null && tecnica.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text("•", style: TextStyle(color: Colors.grey[400], fontSize: 11)),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Técnica: $tecnica",
+                        style: TextStyle(fontSize: 11, color: Colors.grey[700], fontStyle: FontStyle.italic),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: exito ? Colors.green.shade100 : Colors.red.shade100,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              exito ? "Éxito" : "Fallo",
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: exito ? Colors.green.shade900 : Colors.red.shade900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _detailRow(String label, String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 13)),
-        Text(value, style: const TextStyle(fontSize: 14)),
-      ],
-    ),
-  );
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 140,
+              child: Text(
+                label,
+                style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.black87),
+              ),
+            ),
+            Expanded(
+              child: Text(value, style: const TextStyle(fontSize: 12, color: Colors.black87)),
+            ),
+          ],
+        ),
+      );
 
   Widget _badge(String tipo) {
     Color color;
     if (tipo == "Emergencia") {
       color = Colors.red;
-    } else if (tipo == "Urgencia") color = Colors.orange;
-    else color = Colors.green;
+    } else if (tipo == "Urgencia") {
+      color = Colors.orange;
+    } else {
+      color = Colors.green;
+    }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(20)),
-      child: Text(tipo, style: TextStyle(color: color, fontSize: 12)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.4), width: 0.8),
+      ),
+      child: Text(
+        tipo.isNotEmpty ? tipo : "Programada",
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+      ),
     );
+  }
+
+  Future<void> _pickFecha() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: selectedFecha ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      helpText: "Filtrar por fecha del procedimiento",
+      cancelText: "Cancelar",
+      confirmText: "Aplicar",
+    );
+    if (picked != null) {
+      setState(() => selectedFecha = picked);
+    }
   }
 
   void _openGrupoSelector() {
@@ -246,44 +642,59 @@ class _HistoryPageState extends State<HistoryPage> {
         List<String> filtered = List.from(gruposIntervencion);
 
         return StatefulBuilder(builder: (context, setModal) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 12),
-              Container(height: 4, width: 40,
-                  decoration: BoxDecoration(color: Colors.grey[400], borderRadius: BorderRadius.circular(10))),
-              const SizedBox(height: 20),
-              const Text("Seleccionar Grupo", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-              const SizedBox(height: 15),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: TextField(
-                  controller: searchCtrl,
-                  onChanged: (v) => setModal(() {
-                    filtered = gruposIntervencion.where((g) => g.toLowerCase().contains(v.toLowerCase())).toList();
-                  }),
-                  decoration: const InputDecoration(
-                    hintText: "Buscar grupo...",
-                    prefixIcon: Icon(Icons.search),
-                    border: OutlineInputBorder(),
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  height: 4,
+                  width: 40,
+                  decoration: BoxDecoration(color: Colors.grey[400], borderRadius: BorderRadius.circular(10)),
+                ),
+                const SizedBox(height: 16),
+                const Text("Seleccionar Grupo de Intervención",
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    controller: searchCtrl,
+                    onChanged: (v) => setModal(() {
+                      filtered =
+                          gruposIntervencion.where((g) => g.toLowerCase().contains(v.toLowerCase())).toList();
+                    }),
+                    decoration: InputDecoration(
+                      hintText: "Buscar grupo...",
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 15),
-              SizedBox(
-                height: 300,
-                child: ListView.builder(
-                  itemCount: filtered.length,
-                  itemBuilder: (_, i) => ListTile(
-                    title: Text(filtered[i]),
-                    onTap: () {
-                      setState(() => selectedGrupo = filtered[i]);
-                      Navigator.pop(context);
-                    },
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 280,
+                  child: ListView.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) => ListTile(
+                      dense: true,
+                      title: Text(filtered[i], style: const TextStyle(fontSize: 14)),
+                      selected: selectedGrupo == filtered[i],
+                      trailing: selectedGrupo == filtered[i]
+                          ? Icon(Icons.check, color: primaryColor, size: 18)
+                          : null,
+                      onTap: () {
+                        setState(() => selectedGrupo = filtered[i]);
+                        Navigator.pop(context);
+                      },
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         });
       },
