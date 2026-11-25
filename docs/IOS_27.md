@@ -13,7 +13,7 @@ En la especificación técnica de la Fase G (G2) se solicitó la actualización 
 1. **Entorno de Desarrollo Actual (Windows)**:  
    El sistema operativo Windows no dispone de la cadena de herramientas nativas de Apple (Xcode, clang para iOS, CocoaPods para macOS) para compilar ni ejecutar binarios `.ipa` o simuladores de iPhone. Por lo tanto, en este repositorio se han configurado **todos los archivos de proyecto, metadatos y políticas de dependencias**, dejando la guía operativa completa para su compilación final en una estación macOS.
 2. **Versión de iOS 27.0**:  
-   En el ecosistema de Apple, la versión 27.0 representa un objetivo hipotético o de futuro alcance (las versiones contemporáneas corresponden a las ramas iOS 17/18). En CocoaPods y Xcode, configurar `IPHONEOS_DEPLOYMENT_TARGET = 27.0` instruye al compilador a exigir dicha versión mínima como umbral de compatibilidad del sistema operativo.
+   En CocoaPods y Xcode, `IPHONEOS_DEPLOYMENT_TARGET = 27.0` establece la versión mínima de iOS. En el Mac, comprueba que Xcode tenga el SDK correspondiente y usa una URL HTTPS de la API accesible desde el dispositivo.
 
 ---
 
@@ -125,9 +125,9 @@ Para el desarrollador con acceso a un equipo Mac con Xcode:
 5. **Compilar para simulador o dispositivo iOS**:
    - Para simulador:
      ```bash
-     flutter run -d iPhone
+     flutter run -d iPhone --dart-define=API_BASE_URL=https://api.example.com
      ```
    - Para generar archivo de archivo sin firma:
      ```bash
-     flutter build ios --no-codesign
+     flutter build ios --no-codesign --dart-define=API_BASE_URL=https://api.example.com
      ```

@@ -120,3 +120,13 @@ La herramienta oficial de comprobación de pentest (`tools/validar_hallazgos.py`
    ```bash
    git push origin --force --all
    ```
+# Rotación antes de producción
+
+El archivo de configuración local estuvo versionado. La rama actual lo ignora y conserva el archivo local. El historial de Git y los respaldos anteriores conservan lo que ya contenían.
+
+- Genera un SECRET_KEY independiente para producción, de al menos 32 bytes aleatorios. Rotarlo invalida los JWT existentes.
+- Rota las contraseñas de MySQL de la aplicación y de administración. Actualiza MYSQL_PASSWORD, MYSQL_ROOT_PASSWORD y las credenciales de DATABASE_URL junto con las cuentas correspondientes de MySQL.
+- Revoca cualquier contraseña de aplicación SMTP usada anteriormente. Genera una nueva y guárdala en SMTP_PASSWORD en el entorno del servidor.
+- Si se usaron credenciales de servicios adicionales en un archivo versionado, rótalas en sus respectivos sistemas. Limita el acceso a los respaldos.
+- Configura HTTPS para la API y la web, la lista explícita de orígenes y los dominios institucionales confirmados. Cierra el acceso público a MySQL en producción.
+- Los límites HTTP se mantienen en memoria por proceso. Para varias instancias, usa límites compartidos mediante el proxy o un almacén común.
