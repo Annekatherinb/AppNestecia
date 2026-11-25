@@ -75,7 +75,7 @@ docker compose exec -T api python -m tools.probar_smtp destinatario@example.com
 ~~~powershell
 python -m pip install -r requirements.txt pytest httpx
 python -m pytest -q --show-capture=no
-flutter test
+flutter test --dart-define=API_BASE_URL=https://example.invalid
 flutter analyze --no-fatal-infos
 flutter build apk --debug --dart-define-from-file=config/dev.json
 ~~~

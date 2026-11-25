@@ -15,12 +15,12 @@ Cuando un punto comprende backend e interfaz, el estado indica si se pudo verifi
 | 5 | Login, bloqueo y reinicio de contador | FUNCIONA | Docker confirmó 403 antes de verificar y JWT tras activar. Pytest confirmó 401, bloqueo por cuenta, límite por IP y reinicio de intentos. |
 | 6 | Recuperación y revocación de sesión | FUNCIONA en API · NO PROBADO en interfaz | Pytest verificó respuesta genérica, recuperación por log, hash, invalidación del token anterior, cambio de contraseña y 401 de la sesión previa. |
 | 7 | JWT rechazados y revocación | FUNCIONA | Pytest rechazó firma ajena, expiración, `sub` inválido y versión ausente o distinta. Docker devolvió 401 luego de cerrar todas las sesiones. |
-| 8 | Sesión segura, reapertura, 401 y logout en Flutter | NO PROBADO | Compilación y pruebas de widget pasaron. La reapertura, el cierre y el cambio de cuenta requieren el flujo completo de la guía manual. |
+| 8 | Sesión segura, reapertura, 401 y logout en Flutter | FUNCIONA con almacenamiento simulado · NO PROBADO en dispositivo | Flutter verificó que un 401 borra el JWT y el perfil, y que una respuesta tardía de otra cuenta se descarta. Falta la reapertura y el cierre de sesión en un dispositivo. |
 | 9 | Perfil y nombre del inicio | FUNCIONA en API · NO PROBADO en interfaz | Dos perfiles de Docker devolvieron datos de la cuenta autenticada. Falta comparar todas las pantallas con un usuario real de prueba. |
 | 10 | Chat oculto y navegación de inicio | NO PROBADO | Falta recorrer las pantallas. |
 | 11 | Estado independiente de cada procedimiento | NO PROBADO | Falta usar el formulario con varias selecciones y devolver una a «No». |
-| 12 | Técnicas de IOT, línea arterial y CVC | FUNCIONA en API para IOT y CVC · NO PROBADO completo | Pytest guardó las técnicas de IOT directa y CVC y rechazó una técnica incompatible. Falta la interacción de los tres selectores y el guardado de línea arterial. |
-| 13 | Evaluador, firma y atomicidad | FUNCIONA en API | Pytest exigió evaluador y firma. Guardó un caso con dos intentos y verificó cero filas ante un fallo de inserción simulado. |
+| 12 | Técnicas de IOT, línea arterial y CVC | FUNCIONA en API · NO PROBADO en interfaz | Pytest guardó las técnicas de IOT, línea arterial y CVC, rechazó técnicas incompatibles y distinguió los indicadores de las dos técnicas arteriales. Falta interactuar con los tres selectores. |
+| 13 | Evaluador, firma y atomicidad | FUNCIONA en API | Pytest exigió evaluador y firma. Guardó un caso con tres intentos y verificó cero filas ante un fallo de inserción simulado. |
 | 14 | Validación de resultados, tipos, límites y firma | FUNCIONA en API | Pytest comprobó resultados/intentos fuera de rango, tipos desconocidos/inactivos, duplicados, máximo de elementos, comentarios, PNG e HTTP 413 en una carga por fragmentos. |
 | 15 | Catálogo de procedimientos | FUNCIONA en API · NO PROBADO en interfaz | TestClient consultó catálogo con sesión y obtuvo solo tipos activos. El formulario consulta ese endpoint. Falta verificar la carga y el reintento en pantalla. |
 | 16 | Histórico, detalle y legado | FUNCIONA en API para casos nuevos · NO PROBADO legado e interfaz | Pytest comprobó código PROC, evaluador y elementos del caso. Falta revisar la presentación de un caso legado. |
@@ -33,10 +33,10 @@ Cuando un punto comprende backend e interfaz, el estado indica si se pudo verifi
 | 23 | Gráficas y avisos de CUSUM | NO PROBADO | Falta recorrer las gráficas y comprobar las leyendas con el catálogo de MySQL. |
 | 24 | Regresión de seguridad | NO PROBADO completo | Pytest verificó controles de autenticación, tamaño, CORS y configuración de producción. El guion histórico del pentest queda sin ejecutar. `pip-audit -r requirements.txt` indicó que no encontró vulnerabilidades conocidas. Git confirmó que .env se ignora. La revisión de secretos fue limitada a patrones de claves. |
 | 25 | Sesión por usuario y rol de registro | FUNCIONA para rutas existentes | Las pruebas de procedimientos, métricas y CUSUM aislaron A de B. Enviar rol admin al registrarse produjo estudiante. El código dispone de `require_role` y la API revisada no expone rutas de docente o administración. |
-| 26 | Plataformas | FUNCIONA arranque web · NO PROBADO en Android e iOS | Chrome completó el arranque de Flutter debug y sirvió HTTP 200 en el puerto 5000. Gradle instaló Android SDK 34, pero el build debug seguía sin APK verificable. iOS 27.0 figura en Podfile, proyecto Xcode y plist. [Guía para Mac](IOS_27.md) |
+| 26 | Plataformas | FUNCIONA arranque web · FALLA compilación Android · NO PROBADO app Android e iOS | Chrome completó el arranque de Flutter debug y sirvió HTTP 200 en el puerto 5000. Gradle instaló Android SDK 34 y el intento sin conexión devolvió un bloqueo de su caché. iOS 27.0 figura en Podfile, proyecto Xcode y plist. [Guía para Mac](IOS_27.md) |
 | 27 | Entorno de desarrollo | FUNCIONA arranque del emulador | Flutter resolvió dependencias. El arranque en frío pasó las comprobaciones de disco e hipervisor. ADB mostró emulator-5554 en línea y sys.boot_completed=1. El emulador reportó RAM por debajo de la recomendación. |
 
-La API respondió HTTP 200 y MySQL quedó en estado healthy. La suite final de Python pasó 14 pruebas. Flutter pasó 3 pruebas de widget. El análisis con `flutter analyze --no-fatal-infos` terminó sin errores ni advertencias y registró 37 avisos informativos.
+La API respondió HTTP 200 y MySQL quedó en estado healthy. La suite final de Python pasó 14 pruebas. Flutter pasó 5 pruebas con `flutter test --dart-define=API_BASE_URL=https://example.invalid`. El análisis con `flutter analyze --no-fatal-infos` terminó sin errores ni advertencias y registró 37 avisos informativos.
 
 ## Defectos corregidos
 
