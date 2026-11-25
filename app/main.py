@@ -43,6 +43,14 @@ class RequestBodyLimit:
             await self.app(scope, receive, send)
             return
 
+        response = JSONResponse(
+            status_code=413, content={"detail": "La petición excede el límite de 1 MB."}
+        )
+        declared_size = dict(scope["headers"]).get(b"content-length", b"")
+        if len(declared_size) <= 20 and declared_size.isdigit() and int(declared_size) > MAX_BODY_BYTES:
+            await response(scope, receive, send)
+            return
+
         body = bytearray()
         while True:
             message = await receive()
@@ -50,9 +58,6 @@ class RequestBodyLimit:
                 return
             body.extend(message.get("body", b""))
             if len(body) > MAX_BODY_BYTES:
-                response = JSONResponse(
-                    status_code=413, content={"detail": "La petición excede el límite de 1 MB."}
-                )
                 await response(scope, receive, send)
                 return
             if not message.get("more_body"):

@@ -67,6 +67,13 @@ def get_current_user(
     if user is None:
         raise credentials_exc
 
+    if payload["tv"] != user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesión revocada. Inicia sesión nuevamente.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -78,15 +85,6 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Debes verificar tu correo electrónico antes de acceder.",
-        )
-
-    # VULN-14: Invalidación de sesiones si token_version no coincide
-    token_version = payload.get("tv")
-    if token_version != user.token_version:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sesión revocada. Inicia sesión nuevamente.",
-            headers={"WWW-Authenticate": "Bearer"},
         )
 
     return user
