@@ -1,6 +1,7 @@
 // lib/login.dart  ← reemplaza tu archivo actual con este
 import 'package:flutter/material.dart';
 import 'dashboard.dart';
+import 'verify_email_dialog.dart';
 import 'forgot_password.dart';          // archivo nuevo (abajo)
 import 'student_registration_screen.dart';
 import 'services/api_service.dart';     // el servicio que creamos
@@ -59,6 +60,16 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
         context,
         MaterialPageRoute(builder: (_) => const DashboardPage()),
       );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 403 && e.message.startsWith('Debes verificar')) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => const VerifyEmailDialog(),
+        );
+      } else {
+        showApiError(context, e);
+      }
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {

@@ -1,15 +1,18 @@
 // lib/services/api_service.dart
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 String get _baseUrl {
-  const envUrl = String.fromEnvironment('API_BASE_URL');
-  if (envUrl.isNotEmpty) return envUrl;
-  if (kIsWeb) return 'http://localhost:8000';
-  return 'http://10.0.2.2:8000';
+  const url = String.fromEnvironment('API_BASE_URL');
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty ||
+      (uri.scheme != 'https' && !(kDebugMode && uri.scheme == 'http'))) {
+    throw ApiException('Configura API_BASE_URL con una URL de servidor válida.', 0);
+  }
+  return url;
 }
 
 class ApiService {
@@ -21,6 +24,7 @@ class ApiService {
 
   String? _token;
   Map<String, dynamic>? currentUser;
+  VoidCallback? onSessionExpired;
 
   Future<void> loadToken() async {
     try {
@@ -35,6 +39,7 @@ class ApiService {
       }
     } catch (_) {
       _token = null;
+      currentUser = null;
     }
   }
 
@@ -56,11 +61,25 @@ class ApiService {
         if (_token != null) 'Authorization': 'Bearer $_token',
       };
 
-  void _checkStatus(http.Response res) {
+  Future<void> _checkStatus(http.Response res) async {
+    if (res.statusCode == 401 &&
+        _token != null &&
+        res.request?.headers['Authorization'] == 'Bearer $_token') {
+      try {
+        await clearToken();
+      } finally {
+        onSessionExpired?.call();
+      }
+    }
+
     if (res.statusCode >= 400) {
       try {
         final body = jsonDecode(utf8.decode(res.bodyBytes));
         final detail = body['detail'] ?? body['message'] ?? 'Error desconocido';
+        if (detail is List && detail.isNotEmpty) {
+          final message = detail.first['msg'].toString().replaceFirst('Value error, ', '');
+          throw ApiException(message, res.statusCode);
+        }
         throw ApiException(detail.toString(), res.statusCode);
       } on FormatException {
         throw ApiException(res.body, res.statusCode);
@@ -72,7 +91,7 @@ class ApiService {
   //  AUTH
   // ════════════════════════════════════════════════════════════
 
-  Future<Map<String, dynamic>> register({
+  Future<void> register({
     required String username,
     required String password,
     required String email,
@@ -96,17 +115,26 @@ class ApiService {
         'semestre': semestre ?? 1,
       }),
     );
-    _checkStatus(res);
-    return jsonDecode(utf8.decode(res.bodyBytes));
+    await _checkStatus(res);
   }
 
-  Future<void> verifyEmail(String token) async {
+  Future<void> verifyEmail(String email, String code) async {
     final res = await http.post(
       Uri.parse('$_baseUrl/auth/verify-email'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'token': token}),
+      body: jsonEncode({'email': email, 'code': code}),
     );
-    _checkStatus(res);
+    await _checkStatus(res);
+  }
+
+  Future<Map<String, dynamic>> resendVerification(String email) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/auth/resend-verification'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email}),
+    );
+    await _checkStatus(res);
+    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
   Future<void> login(String username, String password) async {
@@ -115,15 +143,20 @@ class ApiService {
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       body: {'username': username, 'password': password},
     );
-    _checkStatus(res);
+    await _checkStatus(res);
     final data = jsonDecode(utf8.decode(res.bodyBytes));
-    await saveToken(data['access_token']);
-    currentUser = await getProfile();
+    try {
+      await saveToken(data['access_token']);
+      await getProfile();
+    } catch (_) {
+      await clearToken();
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> getProfile() async {
     final res = await http.get(Uri.parse('$_baseUrl/auth/me'), headers: _headers);
-    _checkStatus(res);
+    await _checkStatus(res);
     final data = jsonDecode(utf8.decode(res.bodyBytes));
     currentUser = data;
     return data;
@@ -135,7 +168,7 @@ class ApiService {
       headers: _headers,
       body: jsonEncode(fields),
     );
-    _checkStatus(res);
+    await _checkStatus(res);
     final data = jsonDecode(utf8.decode(res.bodyBytes));
     currentUser = data;
     return data;
@@ -150,13 +183,12 @@ class ApiService {
         'new_password': newPassword,
       }),
     );
-    _checkStatus(res);
+    await _checkStatus(res);
   }
 
   Future<void> logoutAll() async {
-    try {
-      await http.post(Uri.parse('$_baseUrl/auth/logout-all'), headers: _headers);
-    } catch (_) {}
+    final res = await http.post(Uri.parse('$_baseUrl/auth/logout-all'), headers: _headers);
+    await _checkStatus(res);
     await clearToken();
   }
 
@@ -166,7 +198,7 @@ class ApiService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email}),
     );
-    _checkStatus(res);
+    await _checkStatus(res);
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
@@ -176,7 +208,7 @@ class ApiService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'token': token, 'new_password': newPassword}),
     );
-    _checkStatus(res);
+    await _checkStatus(res);
   }
 
   Future<void> logout() async => clearToken();
@@ -187,7 +219,7 @@ class ApiService {
 
   Future<List<dynamic>> getProcedureTypes() async {
     final res = await http.get(Uri.parse('$_baseUrl/procedure-types'), headers: _headers);
-    _checkStatus(res);
+    await _checkStatus(res);
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
@@ -213,7 +245,7 @@ class ApiService {
         'items': items,
       }),
     );
-    _checkStatus(res);
+    await _checkStatus(res);
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
@@ -231,19 +263,19 @@ class ApiService {
 
     final uri = Uri.parse('$_baseUrl/procedures').replace(queryParameters: qParams.isEmpty ? null : qParams);
     final res = await http.get(uri, headers: _headers);
-    _checkStatus(res);
+    await _checkStatus(res);
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
   Future<List<dynamic>> getCusum() async {
     final res = await http.get(Uri.parse('$_baseUrl/cusum/me'), headers: _headers);
-    _checkStatus(res);
+    await _checkStatus(res);
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
   Future<Map<String, dynamic>> getMetrics() async {
     final res = await http.get(Uri.parse('$_baseUrl/procedures/metrics/me'), headers: _headers);
-    _checkStatus(res);
+    await _checkStatus(res);
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 }
@@ -258,8 +290,27 @@ class ApiException implements Exception {
 }
 
 void showApiError(BuildContext context, Object error) {
-  final msg = error is ApiException ? error.message : error.toString();
+  String msg;
+  if (error is ApiException) {
+    msg = error.message;
+  } else {
+    final errStr = error.toString();
+    if (errStr.contains('ClientException') ||
+        errStr.contains('SocketException') ||
+        errStr.contains('Failed to fetch') ||
+        errStr.contains('Connection refused') ||
+        errStr.contains('NetworkError')) {
+      msg = 'Error de conexión: No se pudo comunicar con el servidor. '
+            'Verifica que el servicio esté ejecutándose y accesible.';
+    } else {
+      msg = errStr;
+    }
+  }
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
+    SnackBar(
+      content: Text(msg),
+      backgroundColor: Colors.redAccent,
+      duration: const Duration(seconds: 4),
+    ),
   );
 }

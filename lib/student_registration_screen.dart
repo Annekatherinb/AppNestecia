@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'services/api_service.dart';
+import 'verify_email_dialog.dart';
 
 class StudentRegistrationScreen extends StatefulWidget {
   const StudentRegistrationScreen({super.key});
@@ -74,91 +75,9 @@ class _StudentRegistrationScreenState
 
       if (!mounted) return;
 
-      // Diálogo de activación por correo
-      await showDialog(
+      await showDialog<void>(
         context: context,
-        barrierDismissible: false,
-        builder: (ctx) {
-          final tokenCtrl = TextEditingController();
-          bool verifying = false;
-
-          return StatefulBuilder(
-            builder: (context, setDialogState) {
-              return AlertDialog(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                title: const Row(
-                  children: [
-                    Icon(Icons.mark_email_read_outlined, color: Color(0xFF00205B)),
-                    SizedBox(width: 8),
-                    Text("Revisa tu correo"),
-                  ],
-                ),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Hemos registrado tu cuenta. Revisa tu correo (${correo.text.trim()}) para activar tu cuenta.",
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: tokenCtrl,
-                      decoration: const InputDecoration(
-                        labelText: "Código / Token de verificación",
-                        border: OutlineInputBorder(),
-                        hintText: "Pega el código aquí",
-                      ),
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: verifying
-                        ? null
-                        : () => Navigator.pop(ctx),
-                    child: const Text("Lo haré después"),
-                  ),
-                  ElevatedButton(
-                    onPressed: verifying
-                        ? null
-                        : () async {
-                            final tok = tokenCtrl.text.trim();
-                            if (tok.isEmpty) return;
-                            setDialogState(() => verifying = true);
-                            try {
-                              await ApiService().verifyEmail(tok);
-                              if (!context.mounted) return;
-                              Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text("✅ Cuenta activada exitosamente. Ya puedes iniciar sesión."),
-                                  backgroundColor: Colors.green,
-                                ),
-                              );
-                            } catch (e) {
-                              if (context.mounted) showApiError(context, e);
-                            } finally {
-                              setDialogState(() => verifying = false);
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00205B),
-                      foregroundColor: Colors.white,
-                    ),
-                    child: verifying
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Text("Activar cuenta"),
-                  ),
-                ],
-              );
-            },
-          );
-        },
+        builder: (_) => VerifyEmailDialog(email: correo.text.trim()),
       );
 
       if (!mounted) return;
