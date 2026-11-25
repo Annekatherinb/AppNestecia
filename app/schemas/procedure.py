@@ -1,31 +1,20 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from datetime import datetime
 import base64
+from io import BytesIO
+
+from PIL import Image
 
 VALID_POPULATION = {"Adulto", "Pediátrico"}
 VALID_SURGERY_TYPES = {"Emergencia", "Urgencia", "Programada"}
 
 # ─── Items del procedimiento ───────────────────────────────────
 class ProcedureItemCreate(BaseModel):
-    procedure_type: str
-    exito:          int          # 1 = éxito, 0 = fallo
-    num_intentos:   int = 1      # 1 a 20
-    tecnica:        Optional[str] = None
-
-    @field_validator("exito")
-    @classmethod
-    def validate_exito(cls, v):
-        if v not in (0, 1):
-            raise ValueError("El resultado 'exito' debe ser 1 (éxito) o 0 (fallo).")
-        return v
-
-    @field_validator("num_intentos")
-    @classmethod
-    def validate_num_intentos(cls, v):
-        if v < 1 or v > 20:
-            raise ValueError("El número de intentos debe estar entre 1 y 20.")
-        return v
+    procedure_type: str = Field(min_length=1, max_length=50)
+    exito: int = Field(strict=True, ge=0, le=1)
+    num_intentos: int = Field(strict=True, ge=1, le=20)
+    tecnica: Optional[str] = None
 
 
 class ProcedureItemOut(BaseModel):
@@ -45,9 +34,9 @@ class ProcedureCreate(BaseModel):
     tipo_cirugia:         str
     grupo_quirurgico:     str
     comentario_evaluador: Optional[str] = None
-    firma_nombre:         Optional[str] = None
+    firma_nombre:         Optional[str] = Field(default=None, max_length=120)
     firma_base64:         Optional[str] = None
-    items:                List[ProcedureItemCreate] = []
+    items:                List[ProcedureItemCreate] = Field(default_factory=list, max_length=20)
 
     # Campos legados para compatibilidad hacia atrás
     intentos:             Optional[int] = None
@@ -79,25 +68,17 @@ class ProcedureCreate(BaseModel):
     def validate_signature(cls, v):
         if not v:
             return v
-        if len(v) > 300_000:  # ~200 KB binario
-            raise ValueError("La firma digital excede el tamaño máximo permitido (~200 KB).")
+        size_limit = 200 * 1024
+        if len(v) > 4 * ((size_limit + 2) // 3):
+            raise ValueError("La firma digital excede el máximo de 200 KB.")
         try:
-            # Validar que sea base64 decodificable
-            raw = base64.b64decode(v)
-            # Validar cabecera PNG opcional si es imagen
-            if len(raw) > 8 and raw[:8] != b"\x89PNG\r\n\x1a\n" and not raw.startswith(b"GIF") and not raw.startswith(b"\xff\xd8"):
-                # Si no es un header típico de imagen, permitirlo si decodificó válidamente a bytes
-                pass
-        except Exception:
-            raise ValueError("El campo firma_base64 debe ser una cadena base64 válida.")
-        return v
-
-    @field_validator("exitos")
-    @classmethod
-    def validate_legacy_exitos(cls, v, values):
-        if v is not None:
-            if v < 0:
-                raise ValueError("Los éxitos no pueden ser negativos.")
+            raw = base64.b64decode(v, validate=True)
+            if len(raw) > size_limit:
+                raise ValueError
+            with Image.open(BytesIO(raw), formats=["PNG"]) as image:
+                image.verify()
+        except (ValueError, OSError, SyntaxError, Image.DecompressionBombError):
+            raise ValueError("La firma debe ser un PNG válido de hasta 200 KB.") from None
         return v
 
 

@@ -24,7 +24,6 @@ class _ProcedureUIItem {
   _ProcedureUIItem({
     required this.key,
     required this.label,
-    this.tecnica,
   })  : realizado = false,
         intentos = 1,
         exito = true;
@@ -45,7 +44,10 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
   ];
 
   // Procedimientos con configuración individual (F4)
-  late List<_ProcedureUIItem> procedimientos;
+  List<_ProcedureUIItem> procedimientos = [];
+  Map<String, Set<String>> _availableTechniques = {};
+  bool _loadingCatalog = true;
+  Object? _catalogError;
 
   bool _saving = false;
   final evaluadorController = TextEditingController();
@@ -59,20 +61,46 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    _initProcedimientos();
+    _loadCatalog();
   }
 
-  void _initProcedimientos() {
-    procedimientos = [
-      _ProcedureUIItem(key: "iot", label: "Intubación orotraqueal", tecnica: "directa"),
-      _ProcedureUIItem(key: "iot_nasotraqueal", label: "Intubación nasotraqueal"),
-      _ProcedureUIItem(key: "mascara_laringea", label: "Máscara laríngea"),
-      _ProcedureUIItem(key: "raquidea", label: "Anestesia subaracnoidea (raquídea)"),
-      _ProcedureUIItem(key: "epidural", label: "Catéter epidural"),
-      _ProcedureUIItem(key: "arterial", label: "Línea arterial", tecnica: "anatomica"),
-      _ProcedureUIItem(key: "cvc", label: "Catéter venoso central", tecnica: "anatomica"),
-      _ProcedureUIItem(key: "bloqueo_regional", label: "Bloqueo regional"),
-    ];
+  Future<void> _loadCatalog() async {
+    setState(() {
+      _loadingCatalog = true;
+      _catalogError = null;
+    });
+    try {
+      final catalog = await ApiService().getProcedureTypes();
+      final items = <String, _ProcedureUIItem>{};
+      final techniques = <String, Set<String>>{};
+      for (final entry in catalog) {
+        final code = entry['codigo'] as String;
+        final name = entry['nombre'] as String;
+        if (code == 'iot_directa' || code == 'iot_indirecta') {
+          items.putIfAbsent('iot', () => _ProcedureUIItem(
+            key: 'iot', label: 'Intubación orotraqueal',
+          ));
+          (techniques['iot'] ??= {}).add(code.substring(4));
+        } else if (code == 'arterial_anatomica' || code == 'arterial_ecoguiada') {
+          items.putIfAbsent('arterial', () => _ProcedureUIItem(
+            key: 'arterial', label: 'Línea arterial',
+          ));
+          (techniques['arterial'] ??= {}).add(code.substring(9));
+        } else {
+          items[code] = _ProcedureUIItem(key: code, label: name);
+          if (code == 'cvc') techniques[code] = {'anatomica', 'ecoguiada'};
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        procedimientos = items.values.toList();
+        _availableTechniques = techniques;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _catalogError = error);
+    } finally {
+      if (mounted) setState(() => _loadingCatalog = false);
+    }
   }
 
   @override
@@ -102,6 +130,12 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
     final realizados = procedimientos.where((p) => p.realizado).toList();
     if (realizados.isEmpty) {
       _showMsg("Debe marcar 'Sí' en al menos un procedimiento realizado.");
+      return;
+    }
+
+    if (realizados.any((p) =>
+        _availableTechniques.containsKey(p.key) && p.tecnica == null)) {
+      _showMsg('Selecciona la técnica de cada procedimiento que la requiere.');
       return;
     }
 
@@ -226,7 +260,15 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
             _cardSection(
               title: "Procedimientos Realizados",
               child: Column(
-                children: procedimientos.map((item) => _buildProcedureTile(item)).toList(),
+                children: [
+                  if (_loadingCatalog) const CircularProgressIndicator(),
+                  if (_catalogError != null)
+                    TextButton(
+                      onPressed: _loadCatalog,
+                      child: const Text('No se pudo cargar el catálogo. Reintentar'),
+                    ),
+                  ...procedimientos.map(_buildProcedureTile),
+                ],
               ),
             ),
             const SizedBox(height: 14),
@@ -281,7 +323,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
             ),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: _saving ? null : _guardar,
+              onPressed: _saving || _loadingCatalog || _catalogError != null ? null : _guardar,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF00205B),
                 foregroundColor: Colors.white,
@@ -311,6 +353,14 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
         children: [
           SwitchListTile(
             title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            subtitle: Text(
+              item.realizado ? "Realizado: Sí" : "Realizado: No",
+              style: TextStyle(
+                color: item.realizado ? Colors.teal.shade800 : Colors.grey.shade600,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             value: item.realizado,
             activeColor: Colors.teal,
             onChanged: (val) {
@@ -329,8 +379,10 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                     const Text("Técnica:", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     Row(
                       children: [
-                        _tecnicaRadio("Directa", "directa", item),
-                        _tecnicaRadio("Indirecta (videolaringoscopio)", "indirecta", item),
+                        if (_availableTechniques[item.key]?.contains('directa') ?? false)
+                          _tecnicaRadio("Directa", "directa", item),
+                        if (_availableTechniques[item.key]?.contains('indirecta') ?? false)
+                          _tecnicaRadio("Indirecta (videolaringoscopio)", "indirecta", item),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -338,8 +390,10 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                     const Text("Técnica:", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     Row(
                       children: [
-                        _tecnicaRadio("Anatómica", "anatomica", item),
-                        _tecnicaRadio("Ecoguiada", "ecoguiada", item),
+                        if (_availableTechniques[item.key]?.contains('anatomica') ?? false)
+                          _tecnicaRadio("Anatómica", "anatomica", item),
+                        if (_availableTechniques[item.key]?.contains('ecoguiada') ?? false)
+                          _tecnicaRadio("Ecoguiada", "ecoguiada", item),
                       ],
                     ),
                     const SizedBox(height: 8),

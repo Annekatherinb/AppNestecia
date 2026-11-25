@@ -23,11 +23,11 @@ def calculate_cusum_parameters(p0: float, p1: float, alpha: float = 0.1, beta: f
     h0 = -b / (p_logit + q_logit)
 
     return {
-        "p_logit": round(p_logit, 6),
-        "q_logit": round(q_logit, 6),
-        "s": round(s, 6),
-        "h0": round(h0, 6),
-        "h1": round(h1, 6),
+        "p_logit": p_logit,
+        "q_logit": q_logit,
+        "s": s,
+        "h0": h0,
+        "h1": h1,
     }
 
 def calculate_cusum_trajectory(

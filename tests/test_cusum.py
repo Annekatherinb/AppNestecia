@@ -31,9 +31,7 @@ def test_cusum_vector_1():
     ]
 
     actual = [p["cusum"] for p in res["puntos"]]
-    assert len(actual) == len(expected)
-    for a, e in zip(actual, expected):
-        assert abs(a - e) < 1e-4
+    assert actual == expected
 
     assert res["estado"] == "en_formacion"
     assert res["n_cruce_h0"] is None
@@ -59,9 +57,7 @@ def test_cusum_vector_2():
     ]
 
     actual = [p["cusum"] for p in res["puntos"]]
-    assert len(actual) == len(expected)
-    for a, e in zip(actual, expected):
-        assert abs(a - e) < 1e-4
+    assert actual == expected
 
     assert res["n_cruce_h1"] == 7
     assert res["estado"] == "alerta"
@@ -72,9 +68,9 @@ def test_cusum_epidural():
     s = 0.186169, H0 = -1.627662, H1 = 1.627662
     """
     params = calculate_cusum_parameters(0.10, 0.30, 0.10, 0.10)
-    assert abs(params["s"] - 0.186169) < 1e-5
-    assert abs(params["h1"] - 1.627662) < 1e-5
-    assert abs(params["h0"] - (-1.627662)) < 1e-5
+    assert round(params["s"], 6) == 0.186169
+    assert round(params["h1"], 6) == 1.627662
+    assert round(params["h0"], 6) == -1.627662
 
 def test_cusum_empty_trajectory():
     params = calculate_cusum_parameters(0.05, 0.10, 0.10, 0.10)
