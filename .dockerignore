@@ -13,3 +13,4 @@ web
 *.xlsx
 *.pdf
 .git
+\n.env\n.env.*
