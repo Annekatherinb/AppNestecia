@@ -14,12 +14,14 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import event
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
 
 
 @pytest.fixture
 def api(tmp_path, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'review.sqlite'}")
+    test_url = f"sqlite:///{tmp_path / 'review.sqlite'}"
+    monkeypatch.setenv("DATABASE_URL", test_url)
     monkeypatch.setenv("SECRET_KEY", secrets.token_hex(32))
     monkeypatch.setenv("ENV", "development")
     monkeypatch.setenv("SMTP_HOST", "")
@@ -30,23 +32,35 @@ def api(tmp_path, monkeypatch):
     from app.models.procedure import ProcedureType
     from passlib.context import CryptContext
 
+    engine = create_engine(test_url)
+    session = sessionmaker(bind=engine, autoflush=False)
+
+    def test_db():
+        with session() as db:
+            yield db
+
     monkeypatch.setattr(security, "pwd_context", CryptContext(
         schemes=["bcrypt_sha256", "bcrypt"], bcrypt_sha256__rounds=4
     ))
+    monkeypatch.setattr(security.settings, "SMTP_HOST", "")
+    monkeypatch.setattr(security.settings, "ENV", "development")
+    monkeypatch.setattr(security.settings, "ALLOWED_EMAIL_DOMAINS", "")
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
     rate_limit._attempts.clear()
-    database.Base.metadata.create_all(database.engine)
-    with database.SessionLocal.begin() as db:
+    database.Base.metadata.create_all(engine)
+    with session.begin() as db:
         db.add_all([
             ProcedureType(codigo="iot_directa", nombre="IOT", grupo_ui="IOT",
                           p0=.05, p1=.10, alpha=.10, beta=.10, s=.072358,
                           parametros_validados=True),
             ProcedureType(codigo="cvc", nombre="CVC", grupo_ui="CVC"),
+            ProcedureType(codigo="arterial_anatomica", nombre="Arterial anatómica", grupo_ui="Arterial"),
+            ProcedureType(codigo="arterial_ecoguiada", nombre="Arterial ecoguiada", grupo_ui="Arterial"),
             ProcedureType(codigo="inactivo", nombre="Inactivo", grupo_ui="Prueba", activo=False),
         ])
     with TestClient(app, raise_server_exceptions=False) as client:
-        yield client, database
-    database.Base.metadata.drop_all(database.engine)
-    database.engine.dispose()
+        yield client, session
+    engine.dispose()
 
 
 def credentials():
@@ -91,7 +105,7 @@ def test_register_verify_and_resend(api, caplog, monkeypatch):
     from app.core import rate_limit
     from app.models.user import EmailVerificationToken, User
 
-    client, database = api
+    client, session = api
     password = credentials()
     original = register(client, caplog, "residente", password)
     code = last_code(caplog, "verificacion_correo")
@@ -106,7 +120,7 @@ def test_register_verify_and_resend(api, caplog, monkeypatch):
         assert (duplicate.status_code, duplicate.json()) == (201, original.json())
         assert "[DEV-MAIL]" not in caplog.text
 
-    with database.SessionLocal() as db:
+    with session() as db:
         user = db.query(User).one()
         token = db.query(EmailVerificationToken).one()
         assert not user.email_verified and not user.is_active
@@ -129,7 +143,7 @@ def test_register_verify_and_resend(api, caplog, monkeypatch):
     address = {"email": "residente@example.com"}
     client.post("/auth/resend-verification", json=address)
     expired_code = last_code(caplog, "verificacion_correo")
-    with database.SessionLocal.begin() as db:
+    with session.begin() as db:
         token = db.query(EmailVerificationToken).filter_by(used_at=None).order_by(
             EmailVerificationToken.id.desc()).first()
         token.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
@@ -154,14 +168,14 @@ def test_register_verify_and_resend(api, caplog, monkeypatch):
     profile = client.get("/auth/me", headers=headers).json()
     assert (profile["nombre"], profile["apellido"], profile["codigo"], profile["rol"]) == (
         "Residente", "Prueba", "COMPARTIDO", "estudiante")
-    with database.SessionLocal() as db:
+    with session() as db:
         assert db.query(User).filter_by(username="residente").one().failed_login_attempts == 0
 
 
 def test_reset_revoke_and_rate_limit(api, caplog):
     from app.models.user import PasswordResetToken, User
 
-    client, database = api
+    client, session = api
     password, new_password = credentials(), credentials()
     activate(client, caplog, "reset", password)
     headers = logged_in(client, "reset", password)
@@ -175,7 +189,7 @@ def test_reset_revoke_and_rate_limit(api, caplog):
     absent = client.post("/auth/forgot-password", json={"email": "missing@example.com"})
     assert first.json() == second.json() == absent.json()
     assert set(first.json()) == {"message"}
-    with database.SessionLocal() as db:
+    with session() as db:
         record = db.query(PasswordResetToken).filter_by(used_at=None).one()
         assert record.token_hash == hashlib.sha256(second_code.encode()).hexdigest()
     test_reset = lambda token, password: client.post(
@@ -185,7 +199,7 @@ def test_reset_revoke_and_rate_limit(api, caplog):
     assert test_reset(second_code, new_password).status_code == 200
     assert test_reset(second_code, new_password).status_code == 400
     assert client.get("/auth/me", headers=headers).status_code == 401
-    with database.SessionLocal() as db:
+    with session() as db:
         user = db.query(User).filter_by(username="reset").one()
         assert user.failed_login_attempts == 0 and user.locked_until is None
 
@@ -211,19 +225,24 @@ def signature():
 def test_procedures_history_metrics_and_cusum(api, caplog):
     from app.models.procedure import Procedure, ProcedureAttempt
 
-    client, database = api
+    client, session = api
     password = credentials()
     activate(client, caplog, "residentea", password)
     activate(client, caplog, "residenteb", password)
     a = logged_in(client, "residentea", password)
     b = logged_in(client, "residenteb", password)
     catalog = client.get("/procedure-types", headers=a).json()
-    assert {row["codigo"] for row in catalog} == {"iot_directa", "cvc"}
+    assert {row["codigo"] for row in catalog} == {
+        "iot_directa", "cvc", "arterial_anatomica", "arterial_ecoguiada"
+    }
     item = dict(procedure_type="iot_directa", exito=1, num_intentos=1, tecnica="directa")
     cvc = dict(procedure_type="cvc", exito=0, num_intentos=2, tecnica="ecoguiada")
+    arterial = dict(
+        procedure_type="arterial_ecoguiada", exito=1, num_intentos=1, tecnica="ecoguiada"
+    )
     case = dict(grupo_poblacional="Adulto", tipo_cirugia="Programada",
                 grupo_quirurgico="Cirugía general", firma_nombre="Docente Revisora",
-                firma_base64=signature(), items=[item, cvc])
+                firma_base64=signature(), items=[item, cvc, arterial])
 
     def write(**overrides):
         return client.post("/procedures", headers=a, json=case | overrides)
@@ -231,6 +250,8 @@ def test_procedures_history_metrics_and_cusum(api, caplog):
     for overrides in (
         {"items": []}, {"firma_base64": None}, {"firma_nombre": " "},
         {"firma_base64": "YWJj"}, {"comentario_evaluador": "x" * 2001},
+        {"firma_base64": "A" * 280000},
+        {"items": [arterial | {"tecnica": "anatomica"}]},
         {"items": [item, item]}, {"items": [item] * 21},
         *({"items": [item | {key: value}]} for key, value in (
             ("exito", 2), ("num_intentos", 21), ("tecnica", "indirecta"),
@@ -247,13 +268,13 @@ def test_procedures_history_metrics_and_cusum(api, caplog):
         assert write().status_code == 500
     finally:
         event.remove(ProcedureAttempt, "before_insert", fail_attempt)
-    with database.SessionLocal() as db:
+    with session() as db:
         assert db.query(Procedure).count() == db.query(ProcedureAttempt).count() == 0
 
     created = write()
     assert created.status_code == 201, created.status_code
     saved = created.json()
-    assert saved["codigo_caso"].startswith("PROC") and len(saved["items"]) == 2
+    assert saved["codigo_caso"].startswith("PROC") and len(saved["items"]) == 3
     assert saved["firma_nombre"] == case["firma_nombre"]
 
     def metrics(headers):
@@ -263,6 +284,7 @@ def test_procedures_history_metrics_and_cusum(api, caplog):
 
     initial = metrics(a)
     assert len(initial) == 9 and initial["iot_directa"] == 100
+    assert initial["arterial_ecoguiada"] == 100 and initial["arterial_anatomica"] is None
     assert write(items=[item | {"exito": 0}]).status_code == 201
     assert metrics(a) == initial | {"iot_directa": 50}
     assert all(value is None for value in metrics(b).values())

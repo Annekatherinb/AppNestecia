@@ -44,6 +44,7 @@ class ApiService {
   }
 
   Future<void> saveToken(String token) async {
+    currentUser = null;
     _token = token;
     await _storage.write(key: 'auth_token', value: token);
   }
@@ -62,9 +63,11 @@ class ApiService {
       };
 
   Future<void> _checkStatus(http.Response res) async {
-    if (res.statusCode == 401 &&
-        _token != null &&
-        res.request?.headers['Authorization'] == 'Bearer $_token') {
+    final authorization = res.request?.headers['Authorization'];
+    if (authorization != null && authorization != 'Bearer $_token') {
+      throw ApiException('La sesión de esta solicitud ya terminó.', 401);
+    }
+    if (res.statusCode == 401 && authorization != null) {
       try {
         await clearToken();
       } finally {

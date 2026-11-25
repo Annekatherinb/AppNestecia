@@ -16,7 +16,10 @@ Base.metadata.create_all(bind=engine)
 
 # VULN-10: Deshabilitar /docs, /redoc, /openapi.json en producción o si no está habilitado explícitamente
 # En desarrollo se habilita solo si ENABLE_DOCS=true
-enable_docs = os.getenv("ENABLE_DOCS", "false").lower() == "true" and settings.ENV.lower() != "production"
+enable_docs = (
+    os.getenv("ENABLE_DOCS", "false").strip().lower() == "true"
+    and settings.ENV.strip().lower() != "production"
+)
 
 docs_url = "/docs" if enable_docs else None
 redoc_url = "/redoc" if enable_docs else None
