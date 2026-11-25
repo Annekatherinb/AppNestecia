@@ -1,4 +1,3 @@
-import os
 import sys
 from pydantic_settings import BaseSettings
 from pydantic import field_validator
@@ -13,9 +12,8 @@ KNOWN_INSECURE_SECRETS = {
 
 class Settings(BaseSettings):
     ENV: str = "development"
-    DATABASE_URL: str = "mysql+pymysql://anestesia_user:anestesia_pass@db:3306/anestesia_db"
+    DATABASE_URL: str
     SECRET_KEY: str
-    ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     CORS_ORIGINS: str = "http://localhost:8080,http://localhost:8081,http://localhost:3000,http://localhost:5000,http://127.0.0.1:8080,http://10.0.2.2:8000"
     ALLOWED_EMAIL_DOMAINS: str = ""
@@ -31,6 +29,11 @@ class Settings(BaseSettings):
         if v is None or v == "" or (isinstance(v, str) and not v.strip()):
             return 587
         return int(v)
+
+    @field_validator("SMTP_PASSWORD")
+    @classmethod
+    def normalize_smtp_password(cls, value: str) -> str:
+        return "".join(value.split())
 
     class Config:
         env_file = ".env"
@@ -50,9 +53,9 @@ class Settings(BaseSettings):
 
 try:
     settings = Settings()
-except Exception as e:
+except Exception:
     # Fail fast if required variables are missing
-    print(f"FATAL: Error de configuración: {e}", file=sys.stderr)
+    print("FATAL: Configuración inválida. Revisa las variables del servidor.", file=sys.stderr)
     raise SystemExit(1)
 
 # Validar entropía y seguridad de SECRET_KEY (VULN-02)
@@ -62,4 +65,9 @@ if not settings.SECRET_KEY or settings.SECRET_KEY.strip() in KNOWN_INSECURE_SECR
 
 if len(settings.SECRET_KEY.strip().encode("utf-8")) < 32:
     print("FATAL: SECRET_KEY tiene menos de 32 bytes de entropía requeridos.", file=sys.stderr)
+    raise SystemExit(1)
+
+
+if settings.ENV.strip().lower() == "production" and not settings.SMTP_HOST.strip():
+    print("FATAL: SMTP_HOST es obligatorio en producción.", file=sys.stderr)
     raise SystemExit(1)

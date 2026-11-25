@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
 
   # ─── Base de datos MySQL ───────────────────────────────────────
@@ -28,6 +26,8 @@ services:
     build: .
     container_name: anestesia_api
     restart: always
+    env_file:
+      - .env
     ports:
       - "8000:8000"
     volumes:
@@ -40,6 +40,11 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081,http://localhost:3000,http://localhost:5000,http://127.0.0.1:8080,http://10.0.2.2:8000}
       ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
       ENABLE_DOCS: ${ENABLE_DOCS:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@javerianacali.edu.co}
     depends_on:
       db:
         condition: service_healthy

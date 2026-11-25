@@ -12,7 +12,7 @@ class User(Base):
     password_hash         = Column(String(255), nullable=False)
     nombre                = Column(String(80), nullable=False)
     apellido              = Column(String(80), nullable=False)
-    codigo                = Column(String(20), unique=True, nullable=True)
+    codigo                = Column(String(20), nullable=True)
     especializacion       = Column(String(100), default="Anestesiología")
     semestre              = Column(SmallInteger, default=1)
     fecha_ingreso         = Column(Date, nullable=True)
@@ -55,5 +55,7 @@ class EmailVerificationToken(Base):
     expires_at = Column(DateTime, nullable=False)
     used_at    = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
+
+    failed_attempts = Column(Integer, default=0, server_default="0", nullable=False)
 
     user       = relationship("User", back_populates="verification_tokens")

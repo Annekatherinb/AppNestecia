@@ -1,5 +1,5 @@
 import re
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional
 from datetime import date
 
@@ -26,12 +26,12 @@ def validate_password_complexity(v: str) -> str:
 
 # ─── Registro ──────────────────────────────────────────────────
 class UserRegister(BaseModel):
-    username:        str
+    username:        str = Field(min_length=1, max_length=60)
     email:           EmailStr
     password:        str
-    nombre:          str
-    apellido:        str
-    codigo:          Optional[str] = None
+    nombre:          str = Field(min_length=1, max_length=80)
+    apellido:        str = Field(min_length=1, max_length=80)
+    codigo:          Optional[str] = Field(default=None, max_length=20)
     especializacion: Optional[str] = "Anestesiología"
     semestre:        Optional[int] = 1
     fecha_ingreso:   Optional[date] = None
@@ -101,7 +101,12 @@ class ResetPassword(BaseModel):
 
 # ─── Verificación de correo ────────────────────────────────────
 class VerifyEmailRequest(BaseModel):
-    token: str
+    email: EmailStr
+    code: str = Field(max_length=64)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
 
 
 # ─── Actualizar perfil ─────────────────────────────────────────

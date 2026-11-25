@@ -12,7 +12,7 @@ from app.core.database import get_db
 from app.models.user import User
 
 # ─── Hashing de contraseñas ────────────────────────────────────
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated="auto")
 
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
@@ -26,17 +26,15 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     payload = data.copy()
     now = datetime.now(timezone.utc)
-    if expires_delta:
-        expire = now + expires_delta
-    else:
-        expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    duration = expires_delta if expires_delta is not None else timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    expire = now + min(duration, timedelta(minutes=60))
 
     payload.update({
         "exp": expire,
         "iat": now,
         "jti": uuid.uuid4().hex,
     })
-    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
 
 # ─── Usuario actual ────────────────────────────────────────────
 def get_current_user(
@@ -49,11 +47,18 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=["HS256"],
+            options={"require": ["exp", "iat", "jti", "sub", "tv"]},
+        )
         sub = payload.get("sub")
-        if sub is None:
+        if not isinstance(sub, str) or not sub.isascii() or not sub.isdecimal():
             raise credentials_exc
         user_id = int(sub)
+        if not 0 < user_id <= 2_147_483_647:
+            raise credentials_exc
+        if type(payload["tv"]) is not int or payload["exp"] - payload["iat"] > 3600:
+            raise credentials_exc
     except (jwt.PyJWTError, ValueError, TypeError):
         # VULN-11: Atrapa ValueError y TypeError para que no genere HTTP 500
         raise credentials_exc
@@ -77,7 +82,7 @@ def get_current_user(
 
     # VULN-14: Invalidación de sesiones si token_version no coincide
     token_version = payload.get("tv")
-    if token_version is not None and token_version != user.token_version:
+    if token_version != user.token_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sesión revocada. Inicia sesión nuevamente.",

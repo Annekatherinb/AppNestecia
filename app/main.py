@@ -1,6 +1,7 @@
 import logging
 import os
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -33,46 +34,68 @@ app = FastAPI(
 # ─── MIDDLEWARE: Límite de tamaño de petición (VULN-08) ────────
 MAX_BODY_BYTES = 1_048_576  # 1 MB
 
-@app.middleware("http")
-async def limit_request_body_size(request: Request, call_next):
-    content_length = request.headers.get("content-length")
-    if content_length:
-        try:
-            if int(content_length) > MAX_BODY_BYTES:
-                return JSONResponse(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    content={"detail": "El tamaño de la petición excede el límite permitido de 1 MB."},
+class RequestBodyLimit:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] == "OPTIONS":
+            await self.app(scope, receive, send)
+            return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            body.extend(message.get("body", b""))
+            if len(body) > MAX_BODY_BYTES:
+                response = JSONResponse(
+                    status_code=413, content={"detail": "La petición excede el límite de 1 MB."}
                 )
-        except ValueError:
-            pass
-    return await call_next(request)
+                await response(scope, receive, send)
+                return
+            if not message.get("more_body"):
+                break
+
+        pending = True
+
+        async def replay():
+            nonlocal pending
+            if pending:
+                pending = False
+                return {"type": "http.request", "body": bytes(body)}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(RequestBodyLimit)
 
 
 # ─── CORS (VULN-03) ───────────────────────────────────────────
 # Whitelist estricta desde configuración; prohibido usar "*" con allow_credentials=True
-allowed_origins = settings.cors_origins_list
-if not allowed_origins:
-    allowed_origins = [
-        "http://localhost:8080",
-        "http://localhost:8081",
-        "http://localhost:3000",
-        "http://localhost:5000",
-        "http://127.0.0.1:8080",
-        "http://10.0.2.2:8000",
-    ]
+allowed_origins = [origin for origin in settings.cors_origins_list if origin != "*"]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept"],
+    allow_headers=["*"],
 )
 
 # ─── MANEJADOR GLOBAL DE EXCEPCIONES (VULN-11) ────────────────
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # Avoid reflecting passwords, codes, or reset tokens received in invalid requests.
+    errors = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    logger.error(f"Error no controlado en {request.method} {request.url.path}: {exc}", exc_info=True)
+    logger.error("Error no controlado en %s: %s", request.method, type(exc).__name__)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "Ha ocurrido un error interno en el servidor. Por favor intenta más tarde."},

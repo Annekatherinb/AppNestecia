@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash         VARCHAR(255)     NOT NULL,
     nombre                VARCHAR(80)      NOT NULL,
     apellido              VARCHAR(80)      NOT NULL,
-    codigo                VARCHAR(20)      UNIQUE,
+    codigo                VARCHAR(20),
     especializacion       VARCHAR(100)     DEFAULT 'Anestesiología',
     semestre              TINYINT UNSIGNED DEFAULT 1,
     fecha_ingreso         DATE,
@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
+    failed_attempts INT NOT NULL DEFAULT 0,
     id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id    INT          NOT NULL,
     token_hash VARCHAR(255) NOT NULL,

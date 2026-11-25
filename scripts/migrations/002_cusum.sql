@@ -42,11 +42,16 @@ DROP PROCEDURE IF EXISTS _migrate_users_cols;
 DELIMITER $$
 CREATE PROCEDURE _migrate_users_cols()
 BEGIN
-    IF NOT EXISTS (SELECT * FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='anestesia_db' AND TABLE_NAME='users' AND COLUMN_NAME='email_verified') THEN
+    DECLARE add_email_verified BOOLEAN;
+    SET add_email_verified = NOT EXISTS (SELECT * FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='anestesia_db' AND TABLE_NAME='users' AND COLUMN_NAME='email_verified');
+    IF add_email_verified THEN
         ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE AFTER is_active;
     END IF;
     IF NOT EXISTS (SELECT * FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='anestesia_db' AND TABLE_NAME='users' AND COLUMN_NAME='email_verified_at') THEN
         ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL AFTER email_verified;
+    END IF;
+    IF add_email_verified THEN
+        UPDATE users SET email_verified = TRUE, email_verified_at = CURRENT_TIMESTAMP;
     END IF;
     IF NOT EXISTS (SELECT * FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='anestesia_db' AND TABLE_NAME='users' AND COLUMN_NAME='token_version') THEN
         ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 0 AFTER email_verified_at;
@@ -61,9 +66,6 @@ END$$
 DELIMITER ;
 CALL _migrate_users_cols();
 DROP PROCEDURE IF EXISTS _migrate_users_cols;
-
--- D5: Marcar usuarios existentes como verificados
-UPDATE users SET email_verified = TRUE, email_verified_at = CURRENT_TIMESTAMP WHERE email_verified = FALSE;
 
 -- 3. Tablas para tokens seguros
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
