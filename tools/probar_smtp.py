@@ -6,10 +6,13 @@ from app.core.email import send_smtp_email
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("destinatario")
+    parser.add_argument("destinatario", nargs="?")
+    parser.add_argument("--to")
     args = parser.parse_args()
+    if not (args.to or args.destinatario):
+        parser.error("Indica un destinatario con --to")
     success, message = send_smtp_email(
-        args.destinatario, "Prueba SMTP de AppNestecia", "Mensaje de prueba."
+        args.to or args.destinatario, "Prueba SMTP de AppNestecia", "Mensaje de prueba."
     )
     print(message)
     raise SystemExit(0 if success else 1)

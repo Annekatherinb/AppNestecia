@@ -66,8 +66,8 @@ def issue_verification(db: Session, user_id: int) -> str:
 
 def deliver_verification(background: BackgroundTasks, user: User, code: str) -> None:
     background.add_task(
-        send_or_log_email, user.email, "Verifica tu correo - AppNestecia",
-        f"Tu código de verificación es: {code}. Es válido por 15 minutos.",
+        send_or_log_email, user.email, "Tu código de verificación de AppNestecia",
+        f"Tu código de verificación es: {code}. Es válido por 15 minutos. Si no fuiste tú, ignora este mensaje.",
         code, "verificacion_correo", user.nombre,
     )
 

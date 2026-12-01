@@ -1,7 +1,9 @@
+from contextlib import contextmanager
 import logging
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
 from html import escape
 
 from app.core.config import settings
@@ -13,6 +15,40 @@ def is_smtp_configured() -> bool:
     return bool(settings.SMTP_HOST.strip())
 
 
+@contextmanager
+def smtp_session():
+    port = settings.SMTP_PORT
+    security = settings.SMTP_SECURITY.strip().lower() or ("ssl" if port == 465 else "starttls")
+    if security not in {"ssl", "starttls"}:
+        raise ValueError("Configuración TLS inválida.")
+    context = ssl.create_default_context()
+    connection = (
+        smtplib.SMTP_SSL(settings.SMTP_HOST, port, timeout=10, context=context)
+        if security == "ssl"
+        else smtplib.SMTP(settings.SMTP_HOST, port, timeout=10)
+    )
+    with connection as server:
+        if security == "starttls":
+            server.starttls(context=context)
+        if settings.SMTP_USER:
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        yield server
+
+
+def check_production_smtp():
+    if settings.ENV.strip().lower() != "production":
+        return
+    if not (settings.SMTP_HOST and (settings.MAIL_FROM or settings.SMTP_USER)):
+        raise RuntimeError("Falta configuración SMTP de producción.")
+    try:
+        with smtp_session() as server:
+            status, _ = server.noop()
+            if status != 250:
+                raise ValueError()
+    except Exception:
+        raise RuntimeError("Falló la conexión SMTP de producción.") from None
+
+
 def send_smtp_email(
     to_email: str,
     subject: str,
@@ -22,29 +58,23 @@ def send_smtp_email(
     if not is_smtp_configured():
         return False, "SMTP no configurado."
 
-    context = ssl.create_default_context()
-    port = settings.SMTP_PORT
     try:
         message = EmailMessage()
         message["Subject"] = subject
-        message["From"] = settings.MAIL_FROM or settings.SMTP_USER
+        sender = (settings.MAIL_FROM or settings.SMTP_USER).strip()
+        message["From"] = formataddr((settings.MAIL_FROM_NAME, sender))
+        message["Date"] = formatdate(localtime=False, usegmt=True)
+        message["Message-ID"] = make_msgid(domain=sender.rsplit("@", 1)[-1])
         message["To"] = to_email
         message.set_content(plain_content)
         if html_content:
             message.add_alternative(html_content, subtype="html")
 
-        connection = (
-            smtplib.SMTP_SSL(settings.SMTP_HOST.strip(), port, timeout=10, context=context)
-            if port == 465
-            else smtplib.SMTP(settings.SMTP_HOST.strip(), port, timeout=10)
-        )
-        with connection as server:
-            if port != 465:
-                server.starttls(context=context)
-            if settings.SMTP_USER:
-                server.login(settings.SMTP_USER.strip(), settings.SMTP_PASSWORD)
+        with smtp_session() as server:
             server.send_message(message)
         return True, "Correo enviado."
+    except smtplib.SMTPSenderRefused:
+        error = "SMTP: remitente rechazado."
     except smtplib.SMTPAuthenticationError as exc:
         error = "SMTP: credenciales inválidas (535)." if exc.smtp_code == 535 else "SMTP: error de autenticación."
     except (ssl.SSLError, smtplib.SMTPNotSupportedError):

@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     MAIL_FROM: str = "no-reply@javerianacali.edu.co"
 
+    MAIL_FROM_NAME: str = "appNestesia"
+    SMTP_SECURITY: str = ""
+
+    @field_validator("SMTP_HOST", "SMTP_USER")
+    @classmethod
+    def clean_smtp_identity(cls, value: str) -> str:
+        return "".join(value.split())
+
     @field_validator("SMTP_PORT", mode="before")
     @classmethod
     def parse_smtp_port(cls, v):

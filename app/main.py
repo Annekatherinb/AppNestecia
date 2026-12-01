@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+from app.core.email import check_production_smtp
 import logging
 import os
 from fastapi import FastAPI, Request, status
@@ -25,7 +27,14 @@ docs_url = "/docs" if enable_docs else None
 redoc_url = "/redoc" if enable_docs else None
 openapi_url = "/openapi.json" if enable_docs else None
 
+@asynccontextmanager
+async def lifespan(app):
+    check_production_smtp()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="API Anestesiología - PUJ Cali",
     description="Backend para el sistema de registro de procedimientos anestésicos y curvas CUSUM",
     version="2.0.0",
