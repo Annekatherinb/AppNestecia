@@ -1,3 +1,4 @@
+import 'l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'services/api_service.dart';
@@ -96,7 +97,7 @@ class _StudentRegistrationScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Registro de Estudiante",
+        title: Text(AppLocalizations.of(context)!.studentSignup,
             style: TextStyle(color: Colors.white)),
         backgroundColor: azul,
         iconTheme: const IconThemeData(color: Colors.white),
@@ -109,32 +110,32 @@ class _StudentRegistrationScreenState
           child: ListView(
             children: [
               _input(
-                "Nombre",
+                AppLocalizations.of(context)!.firstName,
                 nombre,
                 textCapitalization: TextCapitalization.words,
                 validator: (v) {
-                  if ((v ?? "").trim().isEmpty) return "Campo obligatorio";
+                  if ((v ?? "").trim().isEmpty) return AppLocalizations.of(context)!.requiredField;
                   return null;
                 },
               ),
               _input(
-                "Apellido",
+                AppLocalizations.of(context)!.lastName,
                 apellido,
                 textCapitalization: TextCapitalization.words,
                 validator: (v) {
-                  if ((v ?? "").trim().isEmpty) return "Campo obligatorio";
+                  if ((v ?? "").trim().isEmpty) return AppLocalizations.of(context)!.requiredField;
                   return null;
                 },
               ),
               _input(
-                "Código de estudiante (opcional)",
+                AppLocalizations.of(context)!.studentId,
                 codigo,
                 type: TextInputType.number,
                 maxLength: 10,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               ),
               _input(
-                "Semestre",
+                AppLocalizations.of(context)!.semester,
                 semestre,
                 type: TextInputType.number,
                 maxLength: 2,
@@ -142,26 +143,26 @@ class _StudentRegistrationScreenState
                 validator: (v) {
                   if ((v ?? "").trim().isEmpty) return null;
                   final n = int.tryParse(v!.trim());
-                  if (n == null || n < 1 || n > 16) return "Semestre inválido";
+                  if (n == null || n < 1 || n > 16) return AppLocalizations.of(context)!.invalidSemester;
                   return null;
                 },
               ),
               _input(
-                "Correo electrónico",
+                AppLocalizations.of(context)!.email,
                 correo,
                 type: TextInputType.emailAddress,
                 validator: (v) {
                   final ok = RegExp(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
                       .hasMatch((v ?? "").trim());
-                  if (!ok) return "Correo inválido";
+                  if (!ok) return AppLocalizations.of(context)!.invalidEmail;
                   return null;
                 },
               ),
               _input(
-                "Usuario",
+                AppLocalizations.of(context)!.username,
                 usuario,
                 validator: (v) {
-                  if ((v ?? "").trim().length < 4) return "Mínimo 4 caracteres";
+                  if ((v ?? "").trim().length < 4) return AppLocalizations.of(context)!.minFour;
                   return null;
                 },
               ),
@@ -181,13 +182,13 @@ class _StudentRegistrationScreenState
                         child: CircularProgressIndicator(
                             color: Colors.white, strokeWidth: 2),
                       )
-                    : const Text("Registrar"),
+                    : Text(AppLocalizations.of(context)!.signup),
               ),
               const SizedBox(height: 10),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text(
-                  "¿Ya tienes cuenta? Volver al inicio de sesión",
+                child: Text(
+                  AppLocalizations.of(context)!.backLogin,
                   style: TextStyle(
                     color: azul,
                     decoration: TextDecoration.underline,
@@ -209,7 +210,7 @@ class _StudentRegistrationScreenState
         obscureText: _hidePassword,
         validator: _validarContrasena,
         decoration: InputDecoration(
-          labelText: "Contraseña",
+          labelText: AppLocalizations.of(context)!.password,
           helperText: "Mínimo 12 caracteres, con mayúscula, minúscula y número",
           border: const OutlineInputBorder(),
           suffixIcon: IconButton(

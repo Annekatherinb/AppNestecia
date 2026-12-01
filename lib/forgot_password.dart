@@ -1,3 +1,4 @@
+import 'l10n/app_localizations.dart';
 // lib/forgot_password.dart
 import 'package:flutter/material.dart';
 import 'services/api_service.dart';
@@ -31,7 +32,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Ingresa tu correo electrónico registrado")),
+        SnackBar(content: Text(AppLocalizations.of(context)!.enterRegistered)),
       );
       return;
     }
@@ -86,7 +87,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     if (token.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Ingresa el token de recuperación")),
+        SnackBar(content: Text(AppLocalizations.of(context)!.enterToken)),
       );
       return;
     }
@@ -119,7 +120,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Recuperar contraseña"),
+        title: Text(AppLocalizations.of(context)!.resetPage),
         backgroundColor: azul,
         foregroundColor: Colors.white,
       ),
@@ -129,16 +130,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!_tokenSent) ...[
-              const Text(
-                "Ingresa tu correo institucional registrado y te enviaremos un token seguro de recuperación.",
+              Text(
+                AppLocalizations.of(context)!.resetIntro,
                 style: TextStyle(fontSize: 15, height: 1.4),
               ),
               const SizedBox(height: 20),
               TextField(
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: "Correo electrónico",
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)!.email,
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
@@ -157,18 +158,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         width: 20,
                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                       )
-                    : const Text("Solicitar token"),
+                    : Text(AppLocalizations.of(context)!.requestToken),
               ),
             ] else ...[
-              const Text(
-                "Ingresa el token recibido (por correo o registro institucional) y tu nueva contraseña segura.",
+              Text(
+                AppLocalizations.of(context)!.resetNext,
                 style: TextStyle(fontSize: 15, height: 1.4),
               ),
               const SizedBox(height: 20),
               TextField(
                 controller: _tokenCtrl,
-                decoration: const InputDecoration(
-                  labelText: "Token de recuperación",
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)!.resetToken,
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.vpn_key_outlined),
                 ),
@@ -179,9 +180,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 obscureText: true,
                 onChanged: _validatePassword,
                 decoration: InputDecoration(
-                  labelText: "Nueva contraseña",
+                  labelText: AppLocalizations.of(context)!.newPassword,
                   errorText: _passwordError,
-                  helperText: "Mínimo 12 caracteres, mayúscula, minúscula y número",
+                  helperText: AppLocalizations.of(context)!.passwordPolicy,
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.lock_outline),
                 ),
@@ -200,11 +201,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         width: 20,
                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                       )
-                    : const Text("Restablecer contraseña"),
+                    : Text(AppLocalizations.of(context)!.resetPassword),
               ),
               TextButton(
                 onPressed: () => setState(() => _tokenSent = false),
-                child: const Text("← Volver a solicitar"),
+                child: Text(AppLocalizations.of(context)!.requestAgain),
               ),
             ],
           ],

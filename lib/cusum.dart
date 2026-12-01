@@ -1,3 +1,6 @@
+import 'l10n/app_localizations.dart';
+import 'l10n/procedure_name.dart';
+import 'assistant/panel.dart';
 // lib/cusum.dart
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -70,6 +73,7 @@ class _CusumPageState extends State<CusumPage> {
     final catalogInfo = _catalogByCode[codigo] ?? {};
 
     return Scaffold(
+      floatingActionButton: const AssistantButton(),
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
         backgroundColor: primaryColor,
@@ -110,7 +114,7 @@ class _CusumPageState extends State<CusumPage> {
                               padding: const EdgeInsets.only(right: 8),
                               child: ChoiceChip(
                                 label: Text(
-                                  p['nombre'] ?? p['codigo'],
+                                  procedureName(AppLocalizations.of(context)!, p['codigo'], p['nombre'] ?? p['codigo']),
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -191,7 +195,7 @@ class _CusumPageState extends State<CusumPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -212,7 +216,7 @@ class _CusumPageState extends State<CusumPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      proc['nombre'] ?? proc['codigo'],
+                      procedureName(AppLocalizations.of(context)!, proc['codigo'], proc['nombre'] ?? proc['codigo']),
                       style: GoogleFonts.poppins(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
@@ -405,7 +409,7 @@ class _CusumPageState extends State<CusumPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -604,7 +608,7 @@ class _CusumPageState extends State<CusumPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(

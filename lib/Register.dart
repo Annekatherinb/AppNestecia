@@ -1,3 +1,5 @@
+import 'l10n/app_localizations.dart';
+import 'assistant/panel.dart';
 // lib/Register.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -56,6 +58,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
   final SignatureController firmaController = SignatureController(
     penStrokeWidth: 3,
     penColor: Colors.black,
+    exportBackgroundColor: Colors.white,
   );
 
   @override
@@ -213,7 +216,8 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: Text("Registro de Procedimiento", style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
+        actions: const [AssistantButton()],
+        title: Text(AppLocalizations.of(context)!.procedureForm, style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
         backgroundColor: primaryColor,
         elevation: 0,
       ),
@@ -223,7 +227,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _cardSection(
-              title: "Grupo Poblacional",
+              title: AppLocalizations.of(context)!.population,
               child: Row(
                 children: [
                   _radioTile("Adulto", grupoPoblacional, (v) => setState(() => grupoPoblacional = v)),
@@ -233,7 +237,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
             ),
             const SizedBox(height: 14),
             _cardSection(
-              title: "Características de la Cirugía",
+              title: AppLocalizations.of(context)!.surgery,
               child: Row(
                 children: [
                   _radioTile("Emergencia", tipoCirugia, (v) => setState(() => tipoCirugia = v)),
@@ -244,10 +248,10 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
             ),
             const SizedBox(height: 14),
             _cardSection(
-              title: "Grupo Quirúrgico",
+              title: AppLocalizations.of(context)!.surgicalGroup,
               child: DropdownButtonFormField<String>(
                 value: grupoQuirurgico,
-                hint: const Text("Seleccionar grupo quirúrgico"),
+                hint: Text(AppLocalizations.of(context)!.chooseGroup),
                 decoration: const InputDecoration(border: OutlineInputBorder()),
                 items: gruposQuirurgicos
                     .map((g) => DropdownMenuItem(value: g, child: Text(g)))
@@ -258,7 +262,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
             const SizedBox(height: 14),
             // Sección de procedimientos con resultados individuales (F4)
             _cardSection(
-              title: "Procedimientos Realizados",
+              title: AppLocalizations.of(context)!.performed,
               child: Column(
                 children: [
                   if (_loadingCatalog) const CircularProgressIndicator(),
@@ -273,14 +277,14 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
             ),
             const SizedBox(height: 14),
             _cardSection(
-              title: "Evaluación Docente",
+              title: AppLocalizations.of(context)!.evaluation,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
                     controller: evaluadorController,
-                    decoration: const InputDecoration(
-                      labelText: "Nombre del evaluador (obligatorio) *",
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context)!.evaluatorName,
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.person_pin),
                     ),
@@ -289,8 +293,8 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                   TextField(
                     controller: comentarioController,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: "Comentarios del evaluador (opcional)",
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context)!.evaluatorComment,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -298,10 +302,10 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Firma digital del docente *", style: TextStyle(fontWeight: FontWeight.w600)),
+                      Text(AppLocalizations.of(context)!.signature, style: TextStyle(fontWeight: FontWeight.w600)),
                       TextButton.icon(
                         icon: const Icon(Icons.clear, size: 16),
-                        label: const Text("Limpiar"),
+                        label: Text(AppLocalizations.of(context)!.clear),
                         onPressed: () => firmaController.clear(),
                       ),
                     ],
@@ -332,7 +336,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
               ),
               child: _saving
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : const Text("Guardar Registro", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  : Text(AppLocalizations.of(context)!.saveCase, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
             const SizedBox(height: 40),
           ],
@@ -376,7 +380,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                 children: [
                   // Selector de Técnica cuando aplica (IOT, CVC, Línea arterial)
                   if (item.key == "iot") ...[
-                    const Text("Técnica:", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text(AppLocalizations.of(context)!.technique, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     Row(
                       children: [
                         if (_availableTechniques[item.key]?.contains('directa') ?? false)
@@ -387,7 +391,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                     ),
                     const SizedBox(height: 8),
                   ] else if (item.key == "cvc" || item.key == "arterial") ...[
-                    const Text("Técnica:", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text(AppLocalizations.of(context)!.technique, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     Row(
                       children: [
                         if (_availableTechniques[item.key]?.contains('anatomica') ?? false)
@@ -404,7 +408,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                       // Stepper de Intentos (1 a 20)
                       Row(
                         children: [
-                          const Text("Intentos: ", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          Text(AppLocalizations.of(context)!.attempts, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           IconButton(
                             icon: const Icon(Icons.remove_circle_outline, color: Colors.blueGrey),
                             onPressed: item.intentos > 1
@@ -423,9 +427,9 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                       // Selector Éxito Sí/No
                       Row(
                         children: [
-                          const Text("Resultado: ", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          Text(AppLocalizations.of(context)!.outcome, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           ChoiceChip(
-                            label: const Text("Éxito"),
+                            label: Text(AppLocalizations.of(context)!.success),
                             selected: item.exito,
                             selectedColor: Colors.green.shade200,
                             onSelected: (sel) {
@@ -434,7 +438,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
                           ),
                           const SizedBox(width: 6),
                           ChoiceChip(
-                            label: const Text("Fallo"),
+                            label: Text(AppLocalizations.of(context)!.failure),
                             selected: !item.exito,
                             selectedColor: Colors.red.shade200,
                             onSelected: (sel) {

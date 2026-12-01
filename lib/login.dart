@@ -1,3 +1,4 @@
+import 'l10n/app_localizations.dart';
 // lib/login.dart  ← reemplaza tu archivo actual con este
 import 'package:flutter/material.dart';
 import 'dashboard.dart';
@@ -47,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
     if (username.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Completa todos los campos")),
+        SnackBar(content: Text(AppLocalizations.of(context)!.completeFields)),
       );
       return;
     }
@@ -97,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   child: Card(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     elevation: 10,
-                    color: Colors.white.withOpacity(0.95),
+                    color: Theme.of(context).colorScheme.surface.withValues(alpha:0.95),
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -111,17 +112,17 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: azul),
                           ),
                           const SizedBox(height: 20),
-                          const Text("Ingresa tus credenciales"),
+                          Text(AppLocalizations.of(context)!.credentials),
                           const SizedBox(height: 20),
                           TextField(
                             controller: _usuarioCtrl,
-                            decoration: const InputDecoration(labelText: "Usuario", border: OutlineInputBorder()),
+                            decoration: InputDecoration(labelText: AppLocalizations.of(context)!.username, border: OutlineInputBorder()),
                           ),
                           const SizedBox(height: 10),
                           TextField(
                             controller: _contrasenaCtrl,
                             obscureText: true,
-                            decoration: const InputDecoration(labelText: "Contraseña", border: OutlineInputBorder()),
+                            decoration: InputDecoration(labelText: AppLocalizations.of(context)!.password, border: OutlineInputBorder()),
                             onSubmitted: (_) => _login(),
                           ),
                           const SizedBox(height: 20),
@@ -139,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                                 child: _loading
                                     ? const SizedBox(height: 20, width: 20,
                                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                    : const Text("Entrar"),
+                                    : Text(AppLocalizations.of(context)!.login),
                               ),
                             ),
                           ),
@@ -150,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                               Navigator.push(context,
                                 MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
                             },
-                            child: const Text("¿Olvidaste tu contraseña?",
+                            child: Text(AppLocalizations.of(context)!.forgot,
                                 style: TextStyle(color: Colors.grey)),
                           ),
                           TextButton(
@@ -158,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                               Navigator.push(context,
                                 MaterialPageRoute(builder: (_) => const StudentRegistrationScreen()));
                             },
-                            child: const Text("¿Eres nuevo? Regístrate aquí",
+                            child: Text(AppLocalizations.of(context)!.newUser,
                                 style: TextStyle(color: azul, decoration: TextDecoration.underline)),
                           ),
                         ],

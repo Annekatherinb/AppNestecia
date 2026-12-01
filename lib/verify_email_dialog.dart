@@ -1,3 +1,4 @@
+import 'l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -29,7 +30,7 @@ class _VerifyEmailDialogState extends State<VerifyEmailDialog> {
     final email = widget.email ?? _email.text.trim();
     final code = _code.text;
     if (!email.contains('@') || (!resend && code.length != 6)) {
-      setState(() => _message = 'Revisa el correo y el código de seis dígitos.');
+      setState(() => _message = AppLocalizations.of(context)!.verifyHint);
       return;
     }
 
@@ -39,20 +40,20 @@ class _VerifyEmailDialogState extends State<VerifyEmailDialog> {
     });
     try {
       if (resend) {
-        final response = await ApiService().resendVerification(email);
-        if (mounted) setState(() => _message = response['message'] as String);
+        await ApiService().resendVerification(email);
+        if (mounted) setState(() => _message = AppLocalizations.of(context)!.genericResend);
       } else {
         await ApiService().verifyEmail(email, code);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Correo verificado. Ya puedes iniciar sesión.')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.verified)),
         );
         Navigator.pop(context);
       }
     } on ApiException catch (error) {
-      if (mounted) setState(() => _message = error.message);
+      if (mounted) setState(() => _message = localizedError(context,error));
     } catch (_) {
-      if (mounted) setState(() => _message = 'No se pudo conectar. Intenta de nuevo.');
+      if (mounted) setState(() => _message = AppLocalizations.of(context)!.connectionFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -62,7 +63,7 @@ class _VerifyEmailDialogState extends State<VerifyEmailDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      title: const Text('Verifica tu correo'),
+      title: Text(AppLocalizations.of(context)!.verifyTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -70,14 +71,14 @@ class _VerifyEmailDialogState extends State<VerifyEmailDialog> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Correo electrónico'),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context)!.email),
             ),
           TextField(
             controller: _code,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             maxLength: 6,
-            decoration: const InputDecoration(labelText: 'Código de verificación'),
+            decoration: InputDecoration(labelText: AppLocalizations.of(context)!.code),
           ),
           if (_message != null) Text(_message!),
         ],
@@ -85,15 +86,15 @@ class _VerifyEmailDialogState extends State<VerifyEmailDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Lo haré después'),
+          child: Text(AppLocalizations.of(context)!.later),
         ),
         TextButton(
           onPressed: _busy ? null : () => _submit(resend: true),
-          child: const Text('Reenviar código'),
+          child: Text(AppLocalizations.of(context)!.resend),
         ),
         ElevatedButton(
           onPressed: _busy ? null : () => _submit(resend: false),
-          child: const Text('Activar cuenta'),
+          child: Text(AppLocalizations.of(context)!.activate),
         ),
       ],
     );

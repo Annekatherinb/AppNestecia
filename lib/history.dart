@@ -1,3 +1,5 @@
+import 'l10n/app_localizations.dart';
+import 'assistant/panel.dart';
 // lib/history.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -121,14 +123,14 @@ class _HistoryPageState extends State<HistoryPage> {
           "Histórico de Procedimientos",
           style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 18),
         ),
-        actions: [
+        actions: [const AssistantButton(),
           IconButton(
             tooltip: sortDescending ? "Más recientes primero" : "Más antiguos primero",
             icon: Icon(sortDescending ? Icons.arrow_downward : Icons.arrow_upward, color: Colors.white),
             onPressed: () => setState(() => sortDescending = !sortDescending),
           ),
           IconButton(
-            tooltip: "Refrescar",
+            tooltip: AppLocalizations.of(context)!.refresh,
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _loadProcedures,
           ),
@@ -148,7 +150,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   controller: _evaluadorController,
                   onChanged: (val) => setState(() => evaluadorQuery = val),
                   decoration: InputDecoration(
-                    hintText: "Buscar por evaluador (docente)...",
+                    hintText: AppLocalizations.of(context)!.searchEvaluator,
                     hintStyle: TextStyle(fontSize: 13, color: Colors.grey[500]),
                     prefixIcon: const Icon(Icons.person_search, size: 20),
                     suffixIcon: evaluadorQuery.isNotEmpty
@@ -274,7 +276,7 @@ class _HistoryPageState extends State<HistoryPage> {
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
-                        child: const Text("Limpiar todo", style: TextStyle(fontSize: 11, color: Colors.redAccent)),
+                        child: Text(AppLocalizations.of(context)!.clearAll, style: TextStyle(fontSize: 11, color: Colors.redAccent)),
                       ),
                     ],
                   ),
@@ -307,7 +309,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                 const SizedBox(height: 8),
                                 TextButton.icon(
                                   icon: const Icon(Icons.clear_all),
-                                  label: const Text("Restablecer filtros"),
+                                  label: Text(AppLocalizations.of(context)!.resetFilters),
                                   onPressed: _clearAllFilters,
                                 ),
                               ],
@@ -331,7 +333,7 @@ class _HistoryPageState extends State<HistoryPage> {
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text("Nuevo registro",
+        label: Text(AppLocalizations.of(context)!.newRecord,
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
         onPressed: () async {
           await Navigator.push(context, MaterialPageRoute(builder: (_) => const RegistroPage()));
@@ -488,7 +490,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       ),
                     )
                   else
-                    const Text("Sin intentos registrados.", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text(AppLocalizations.of(context)!.noAttempts, style: TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(height: 4),
                 ],
               ),
@@ -561,7 +563,7 @@ class _HistoryPageState extends State<HistoryPage> {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              exito ? "Éxito" : "Fallo",
+              exito ? AppLocalizations.of(context)!.success : AppLocalizations.of(context)!.failure,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -654,7 +656,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   decoration: BoxDecoration(color: Colors.grey[400], borderRadius: BorderRadius.circular(10)),
                 ),
                 const SizedBox(height: 16),
-                const Text("Seleccionar Grupo de Intervención",
+                Text(AppLocalizations.of(context)!.selectGroup,
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                 const SizedBox(height: 12),
                 Padding(
@@ -666,7 +668,7 @@ class _HistoryPageState extends State<HistoryPage> {
                           gruposIntervencion.where((g) => g.toLowerCase().contains(v.toLowerCase())).toList();
                     }),
                     decoration: InputDecoration(
-                      hintText: "Buscar grupo...",
+                      hintText: AppLocalizations.of(context)!.searchGroup,
                       prefixIcon: const Icon(Icons.search, size: 20),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

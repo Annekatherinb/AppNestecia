@@ -1,3 +1,4 @@
+import 'l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,21 +17,21 @@ class CarouselScreen extends StatefulWidget {
 }
 
 class _CarouselScreenState extends State<CarouselScreen> with TickerProviderStateMixin {
-  final List<OnboardingItem> items = const [
+  List<OnboardingItem> get items => [
     OnboardingItem(
       image: 'assets/images/C1.png',
-      title: 'Organiza tus anestesias',
-      description: 'Lleva el control de tus procedimientos de manera clara y eficiente.',
+      title: AppLocalizations.of(context)!.onboarding0,
+      description: AppLocalizations.of(context)!.onboarding1,
     ),
     OnboardingItem(
       image: 'assets/images/C2.png',
-      title: 'Acceso rápido',
-      description: 'Consulta rápidamente historiales y fichas clínicas.',
+      title: AppLocalizations.of(context)!.onboarding2,
+      description: AppLocalizations.of(context)!.onboarding3,
     ),
     OnboardingItem(
       image: 'assets/images/C3.png',
-      title: 'Seguridad primero',
-      description: 'Mantén tus datos protegidos con autenticación segura.',
+      title: AppLocalizations.of(context)!.onboarding4,
+      description: AppLocalizations.of(context)!.onboarding5,
     ),
   ];
 
@@ -166,7 +167,7 @@ class _CarouselScreenState extends State<CarouselScreen> with TickerProviderStat
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text('Iniciar sesión'),
+                        child: Text(AppLocalizations.of(context)!.login),
                       ),
                     ),
                   ),
@@ -180,8 +181,8 @@ class _CarouselScreenState extends State<CarouselScreen> with TickerProviderStat
               child: currentIndex < items.length - 1
                   ? TextButton(
                 onPressed: _goToLogin,
-                child: const Text(
-                  'Saltar',
+                child: Text(
+                  AppLocalizations.of(context)!.skip,
                   style: TextStyle(fontSize: 16, color: Colors.blue),
                 ),
               )

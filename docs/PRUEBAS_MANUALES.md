@@ -81,3 +81,10 @@ flutter build apk --debug --dart-define-from-file=config/dev.json
 ~~~
 
 Para iOS usa un Mac con Xcode y el SDK requerido por el proyecto. [Guía de iOS](IOS_27.md)
+
+## Revisión V3
+
+1. Ejecuta `docker compose exec api python tools/probar_smtp.py --to TU_DIRECCION`. Comprueba en Outlook la bandeja principal, correo no deseado y el nombre visible appNestesia. Este correo de prueba no activa una cuenta.
+2. Registra una cuenta nueva y escribe en la app el código recibido antes de 15 minutos. Un correo ya verificado puede recibir una respuesta genérica al reenviar sin que se genere otro código.
+3. En Configuración cambia el idioma a English y el tema a Oscuro. Abre Inicio y Perfil y comprueba la persistencia tras cerrar y abrir la app.
+4. Pulsa Instrucciones de uso. Prueba «¿Cómo registro un caso?», «¿Cómo voy en epidural?», «what is CUSUM?» y «why is my indicator 0?». Repite sin red y revisa Reintentar.

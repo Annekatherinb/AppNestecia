@@ -1,3 +1,4 @@
+import '../l10n/app_localizations.dart';
 // lib/services/api_service.dart
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ class ApiService {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
   String? _token;
+  final sessionGeneration = ValueNotifier<int>(0);
   Map<String, dynamic>? currentUser;
   VoidCallback? onSessionExpired;
 
@@ -46,10 +48,12 @@ class ApiService {
   Future<void> saveToken(String token) async {
     currentUser = null;
     _token = token;
+    sessionGeneration.value++;
     await _storage.write(key: 'auth_token', value: token);
   }
 
   Future<void> clearToken() async {
+    sessionGeneration.value++;
     _token = null;
     currentUser = null;
     await _storage.delete(key: 'auth_token');
@@ -293,22 +297,7 @@ class ApiException implements Exception {
 }
 
 void showApiError(BuildContext context, Object error) {
-  String msg;
-  if (error is ApiException) {
-    msg = error.message;
-  } else {
-    final errStr = error.toString();
-    if (errStr.contains('ClientException') ||
-        errStr.contains('SocketException') ||
-        errStr.contains('Failed to fetch') ||
-        errStr.contains('Connection refused') ||
-        errStr.contains('NetworkError')) {
-      msg = 'Error de conexión: No se pudo comunicar con el servidor. '
-            'Verifica que el servicio esté ejecutándose y accesible.';
-    } else {
-      msg = errStr;
-    }
-  }
+  final msg = localizedError(context,error);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(msg),
@@ -316,4 +305,15 @@ void showApiError(BuildContext context, Object error) {
       duration: const Duration(seconds: 4),
     ),
   );
+}
+
+String localizedError(BuildContext context, Object error) {
+  final l = AppLocalizations.of(context)!;
+  if (error is! ApiException) return l.connectionFailed;
+  return switch(error.statusCode) {
+    400 || 422 || 409 => l.invalidInput,
+    401 || 403 => l.authError,
+    429 => l.limitError,
+    _ => l.serviceError,
+  };
 }

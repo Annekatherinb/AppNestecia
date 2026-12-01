@@ -1,3 +1,5 @@
+import 'l10n/app_localizations.dart';
+import 'assistant/panel.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'login.dart';
@@ -83,16 +85,16 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text("¿Cerrar sesión?"),
-        content: const Text("Se cerrará la sesión actual en este dispositivo."),
+        title: Text(AppLocalizations.of(context)!.exitPrompt),
+        content: Text(AppLocalizations.of(context)!.exitMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text("Cancelar"),
+            child: Text(AppLocalizations.of(context)!.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text("Sí, salir", style: TextStyle(color: Colors.red)),
+            child: Text(AppLocalizations.of(context)!.exitYes, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -114,7 +116,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(
-          title: Text("Perfil del Usuario", style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
+          title: Text(AppLocalizations.of(context)!.profile, style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
           backgroundColor: const Color(0XFFFAF3DD),
         ),
         body: const Center(child: CircularProgressIndicator()),
@@ -136,7 +138,7 @@ class _ProfilePageState extends State<ProfilePage> {
         backgroundColor: const Color(0XFFFAF3DD),
         foregroundColor: Colors.black87,
         elevation: 2,
-        title: Text("Perfil del Usuario", style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
+        title: Text(AppLocalizations.of(context)!.profile, style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
         actions: [
           GestureDetector(
             onTapDown: (_) => setState(() => _editBtnScale = 0.9),
@@ -174,6 +176,7 @@ class _ProfilePageState extends State<ProfilePage> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
+            TextButton.icon(onPressed: () => openAssistant(context), icon: const Icon(Icons.help_outline), label: Text(AppLocalizations.of(context)!.instructions)),
             Center(
               child: CircleAvatar(
                 radius: 50,
@@ -191,7 +194,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             Text(
               "Rol: ${rol.toUpperCase()}",
-              style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey[700]),
+              style: GoogleFonts.rubik(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 20),
             Card(
@@ -205,20 +208,20 @@ class _ProfilePageState extends State<ProfilePage> {
                     if (editando) ...[
                       TextField(
                         controller: _nombreCtrl,
-                        decoration: const InputDecoration(labelText: "Nombre", border: OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: AppLocalizations.of(context)!.firstName, border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _apellidoCtrl,
-                        decoration: const InputDecoration(labelText: "Apellido", border: OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: AppLocalizations.of(context)!.lastName, border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _correoCtrl,
-                        decoration: const InputDecoration(labelText: "Correo electrónico", border: OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: AppLocalizations.of(context)!.email, border: OutlineInputBorder()),
                       ),
                     ] else ...[
-                      _infoRow(Icons.person, "Nombre", "$nombre $apellido"),
+                      _infoRow(Icons.person, AppLocalizations.of(context)!.firstName, "$nombre $apellido"),
                       const Divider(),
                       _infoRow(Icons.badge, "Código estudiante", codigo),
                       const Divider(),

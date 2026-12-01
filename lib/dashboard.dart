@@ -1,3 +1,8 @@
+import 'l10n/procedure_name.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart';
+import 'l10n/app_localizations.dart';
+import 'assistant/panel.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
@@ -18,6 +23,33 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   int _tabIndex = 0;
+  String? _hintKey;
+  @override
+  void initState() {
+    super.initState();
+    _loadHint();
+  }
+
+  Future<void> _loadHint() async {
+    try {
+      final user = ApiService().currentUser ?? await ApiService().getProfile();
+      final id = user['id'];
+      if (id == null) return;
+      final key = 'assistant_hint_seen_$id';
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted && prefs.getBool(key) != true) setState(() => _hintKey = key);
+    } on Exception { return; }
+  }
+
+  void _help() {
+    final key = _hintKey;
+    if (key != null) {
+      SharedPreferences.getInstance().then((prefs) => prefs.setBool(key, true));
+      setState(() => _hintKey = null);
+    }
+    openAssistant(context);
+  }
+
   // F2: Chat oculto por defecto
   final bool _chatHabilitado = false;
 
@@ -26,25 +58,20 @@ class _DashboardPageState extends State<DashboardPage> {
     const primary = Color(0xFF00A89D);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEDEDED),
+      backgroundColor: Theme.of(context).colorScheme.surface,
 
       // FAB oculto si chat está deshabilitado
-      floatingActionButton: (_chatHabilitado && _tabIndex == 0)
-          ? FloatingActionButton(
-              backgroundColor: primary,
-              onPressed: () => setState(() => _tabIndex = 1),
-              child: const Icon(Icons.chat_bubble_outline, color: Colors.white),
-            )
-          : null,
-
+      floatingActionButton: _hintKey != null ? FloatingActionButton.extended(onPressed: _help, label: Text(AppLocalizations.of(context)!.needHelp), icon: const Icon(Icons.help_outline)) : FloatingActionButton(
+        tooltip: AppLocalizations.of(context)!.help,
+        onPressed: _help, child: const Icon(Icons.help_outline)),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _tabIndex,
         onTap: (i) => setState(() => _tabIndex = i),
         selectedItemColor: primary,
         items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home_rounded),
-            label: "Inicio",
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.home_rounded),
+            label: AppLocalizations.of(context)!.home,
           ),
           if (_chatHabilitado)
             const BottomNavigationBarItem(
@@ -201,7 +228,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF3DD),
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
@@ -218,22 +245,22 @@ class _HomeDashboardState extends State<_HomeDashboard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Bienvenido, Doc",
+                  AppLocalizations.of(context)!.welcomeHome,
                   style: GoogleFonts.rubik(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: Colors.grey[900],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  nombreCompleto.isNotEmpty ? nombreCompleto : "Residente de Anestesiología",
-                  style: GoogleFonts.rubik(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.grey[800]),
+                  nombreCompleto.isNotEmpty ? nombreCompleto : AppLocalizations.of(context)!.resident,
+                  style: GoogleFonts.rubik(fontSize: 15, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  "24 de Julio de 2025",
-                  style: GoogleFonts.rubik(fontSize: 13, color: Colors.grey[600]),
+                  DateFormat.yMMMMd(Localizations.localeOf(context).languageCode).format(DateTime.now()),
+                  style: GoogleFonts.rubik(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
@@ -250,7 +277,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                     ),
                   ),
                   icon: const Icon(Icons.person_outline),
-                  label: const Text("Ver perfil"),
+                  label: Text(AppLocalizations.of(context)!.viewProfile),
                 ),
               ],
             ),
@@ -280,13 +307,13 @@ class _HomeDashboardState extends State<_HomeDashboard> {
       ),
       _ActionCard(
         icon: Icons.history,
-        title: "Histórico",
+        title: AppLocalizations.of(context)!.history,
         color: const Color(0xFF2979FF),
         onTap: () => Navigator.of(context).push(_fadeRoute(const HistoryPage())),
       ),
       _ActionCard(
         icon: Icons.folder,
-        title: "Registro",
+        title: AppLocalizations.of(context)!.record,
         color: const Color(0xFFFF7043),
         onTap: () async {
           final res = await Navigator.of(context).push(_fadeRoute(const RegistroPage()));
@@ -319,17 +346,17 @@ class _HomeDashboardState extends State<_HomeDashboard> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              "Resultados (Tasa de Éxito)",
+              AppLocalizations.of(context)!.results,
               style: GoogleFonts.rubik(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Colors.grey[850],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             IconButton(
               icon: const Icon(Icons.refresh, size: 20),
               onPressed: _loadMetrics,
-              tooltip: "Recargar indicadores",
+              tooltip: AppLocalizations.of(context)!.reloadMetrics,
             ),
           ],
         ),
@@ -353,7 +380,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                 const Icon(Icons.error_outline, color: Colors.red),
                 const SizedBox(width: 10),
                 Expanded(child: Text("No se pudieron cargar los indicadores: $_error")),
-                TextButton(onPressed: _loadMetrics, child: const Text("Reintentar")),
+                TextButton(onPressed: _loadMetrics, child: Text(AppLocalizations.of(context)!.retry)),
               ],
             ),
           )
@@ -366,7 +393,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                 width: 160,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
@@ -380,14 +407,14 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      ind['nombre'],
+                      procedureName(AppLocalizations.of(context)!,ind['codigo'],ind['nombre']),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.rubik(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey[800],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -406,7 +433,7 @@ class _HomeDashboardState extends State<_HomeDashboard> {
                     const SizedBox(height: 4),
                     Text(
                       "${ind['total']} proced.",
-                      style: GoogleFonts.rubik(fontSize: 10, color: Colors.grey[600]),
+                      style: GoogleFonts.rubik(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),

@@ -1,3 +1,4 @@
+import 'package:appnestesia/l10n/app_localizations.dart';
 import 'package:appnestesia/verify_email_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ void main() {
   testWidgets('Registro muestra un único diálogo con código y reenvío',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
+      locale: Locale('es'), supportedLocales: AppLocalizations.supportedLocales, localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Scaffold(body: VerifyEmailDialog(email: 'residente@example.com')),
     ));
 
@@ -23,6 +25,7 @@ void main() {
   testWidgets('Login permite escribir el correo de una cuenta sin verificar',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
+      locale: Locale('es'), supportedLocales: AppLocalizations.supportedLocales, localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Scaffold(body: VerifyEmailDialog()),
     ));
 
