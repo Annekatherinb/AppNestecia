@@ -1,5 +1,10 @@
 """Envía un correo de prueba usando la configuración SMTP del servidor."""
 import argparse
+import sys
+from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.email import send_smtp_email
 

@@ -367,3 +367,54 @@ def test_smtp_diagnostic_reports_only_error_category(api, caplog, monkeypatch):
         success, message = email.send_smtp_email("demo@example.com", "Prueba", "Mensaje")
         assert not success and expected in message
     assert marker not in caplog.text
+
+def test_real_smtp_registration(api, caplog, monkeypatch, tmp_path):
+    import socket
+    from email import policy
+    from email.parser import BytesParser
+    from queue import Queue
+    import trustme
+    from aiosmtpd.controller import Controller
+    from app.core import email
+
+    messages = Queue()
+
+    class Capture:
+        async def handle_DATA(self, server, session, envelope):
+            messages.put(BytesParser(policy=policy.default).parsebytes(envelope.content))
+            return "250 captured"
+
+    ca = trustme.CA()
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ca.issue_cert("127.0.0.1").configure_cert(context)
+    cafile = tmp_path / "ca.pem"
+    ca.cert_pem.write_to_path(cafile)
+    monkeypatch.setenv("SSL_CERT_FILE", str(cafile))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    capture = Controller(Capture(), hostname="127.0.0.1", port=port, tls_context=context)
+    capture.start()
+    try:
+        for key, value in dict(SMTP_HOST="127.0.0.1", SMTP_PORT=port, SMTP_SECURITY="starttls",
+                               SMTP_USER="", SMTP_PASSWORD="", MAIL_FROM="app@example.com",
+                               ENV="production").items():
+            monkeypatch.setattr(email.settings, key, value)
+        email.check_production_smtp()
+        client, _ = api
+        password = credentials()
+        response = register(client, caplog, "captura", password)
+        assert response.status_code == 201
+        message = messages.get(timeout=2)
+        code = re.search(r"\b\d{6}\b", message.get_body(preferencelist=("plain",)).get_content())[0]
+        assert code in message.get_body(preferencelist=("html",)).get_content()
+        assert message["From"].addresses[0].display_name == "appNestesia"
+        assert message["Message-ID"] and message["Date"]
+        assert code not in response.text and code not in caplog.text
+        assert verify(client, "captura", code).status_code == 200
+        assert login(client, "captura", password).status_code == 200
+        assert "[DEV-MAIL]" not in caplog.text
+    finally:
+        capture.stop()
+    with pytest.raises(RuntimeError):
+        email.check_production_smtp()
