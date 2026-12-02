@@ -1,3 +1,4 @@
+import 'l10n/procedure_name.dart';
 import 'l10n/app_localizations.dart';
 import 'assistant/panel.dart';
 // lib/Register.dart
@@ -214,7 +215,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         actions: const [AssistantButton()],
         title: Text(AppLocalizations.of(context)!.procedureForm, style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
@@ -356,7 +357,7 @@ class _RegistroPageState extends State<RegistroPage> with TickerProviderStateMix
       child: Column(
         children: [
           SwitchListTile(
-            title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            title: Text(switch(item.key) { "iot" => AppLocalizations.of(context)!.oralIntubation, "arterial" => AppLocalizations.of(context)!.arterialLine, _ => procedureName(AppLocalizations.of(context)!,item.key,item.label) }, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
             subtitle: Text(
               item.realizado ? "Realizado: Sí" : "Realizado: No",
               style: TextStyle(

@@ -453,4 +453,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get procedureBloqueoRegional => 'Regional block';
+
+  @override
+  String get curveTitle => 'Learning curves (CUSUM)';
+
+  @override
+  String get refreshData => 'Refresh data';
+
+  @override
+  String get emptyCusum => 'No CUSUM data available';
+
+  @override
+  String get pendingParams => 'Parameters pending definition';
+
+  @override
+  String get performanceAlert => 'Performance alert';
+
+  @override
+  String get observations => 'No observations recorded';
+
+  @override
+  String get trajectory => 'Cumulative CUSUM trajectory';
+
+  @override
+  String get axes => 'X: procedure number (n)  •  Y: CUSUM score';
+
+  @override
+  String get hZero => 'H₀ (Competence)';
+
+  @override
+  String get hOne => 'H₁ (Alert)';
+
+  @override
+  String get cumulative => 'Cumulative CUSUM';
+
+  @override
+  String get criteriaHeader => 'Institutional parameters and criteria';
+
+  @override
+  String get clinicalDefinition => 'Clinical definition:';
+
+  @override
+  String get successCriteria => 'Success criteria:';
+
+  @override
+  String get failureCriteria => 'Failure criteria:';
+
+  @override
+  String get pendingCriteria => 'Criteria pending definition';
+
+  @override
+  String get oralIntubation => 'Orotracheal intubation';
+
+  @override
+  String get arterialLine => 'Arterial line';
 }

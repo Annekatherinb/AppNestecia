@@ -38,7 +38,8 @@ def smtp_session():
 def check_production_smtp():
     if settings.ENV.strip().lower() != "production":
         return
-    if not (settings.SMTP_HOST and (settings.MAIL_FROM or settings.SMTP_USER)):
+    if (not settings.SMTP_HOST or not (settings.MAIL_FROM or settings.SMTP_USER)
+            or bool(settings.SMTP_USER) != bool(settings.SMTP_PASSWORD)):
         raise RuntimeError("Falta configuración SMTP de producción.")
     try:
         with smtp_session() as server:

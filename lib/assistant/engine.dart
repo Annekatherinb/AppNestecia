@@ -53,7 +53,7 @@ class RuleBasedAssistantEngine implements AssistantEngine {
       (a, b) => scores[a]! >= scores[b]! ? a : b,
     );
     if (scores[intent] == 0) return AssistantReply(l.unknown);
-    if (intent != 'progress')
+    if (intent != 'progress') {
       return AssistantReply(
         {
               'hello': l.welcome,
@@ -67,6 +67,7 @@ class RuleBasedAssistantEngine implements AssistantEngine {
             }[intent] ??
             l.unknown,
       );
+    }
     try {
       final curves = await ctx.curves();
       final metrics = await ctx.metrics();
@@ -90,10 +91,11 @@ class RuleBasedAssistantEngine implements AssistantEngine {
             points.where((p) => p['exito'] == 1 || p['exito'] == true).length;
         final lines = <String>[procedureName(l, c['codigo'], c['nombre'])];
         if (count == 0 && (m != null || c['h0'] != null)) lines.add(l.noCases);
-        if (count > 0)
+        if (count > 0) {
           lines.add(
             l.counts(count - wins, fmt.format(100 * wins / count), count, wins),
           );
+        }
         if (c['h0'] == null || c['h1'] == null) lines.add(l.noParams);
         if (c['codigo'] == 'mascara_laringea') lines.add(l.noCriteria);
         if (points.isNotEmpty && c['h0'] != null && c['h1'] != null) {

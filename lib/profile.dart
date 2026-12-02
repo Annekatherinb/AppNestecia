@@ -84,7 +84,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text(AppLocalizations.of(context)!.exitPrompt),
         content: Text(AppLocalizations.of(context)!.exitMessage),
         actions: [
@@ -117,7 +117,7 @@ class _ProfilePageState extends State<ProfilePage> {
       return Scaffold(
         appBar: AppBar(
           title: Text(AppLocalizations.of(context)!.profile, style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
-          backgroundColor: const Color(0XFFFAF3DD),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         ),
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -133,10 +133,10 @@ class _ProfilePageState extends State<ProfilePage> {
     final rol = _user?['rol'] ?? 'estudiante';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFECECEC),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: const Color(0XFFFAF3DD),
-        foregroundColor: Colors.black87,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
         elevation: 2,
         title: Text(AppLocalizations.of(context)!.profile, style: GoogleFonts.rubik(fontWeight: FontWeight.w600)),
         actions: [

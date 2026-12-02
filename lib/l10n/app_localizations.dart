@@ -955,6 +955,114 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Bloqueo regional'**
   String get procedureBloqueoRegional;
+
+  /// No description provided for @curveTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Curvas de Aprendizaje (CUSUM)'**
+  String get curveTitle;
+
+  /// No description provided for @refreshData.
+  ///
+  /// In es, this message translates to:
+  /// **'Refrescar datos'**
+  String get refreshData;
+
+  /// No description provided for @emptyCusum.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay datos de CUSUM disponibles'**
+  String get emptyCusum;
+
+  /// No description provided for @pendingParams.
+  ///
+  /// In es, this message translates to:
+  /// **'Parámetros pendientes de definición'**
+  String get pendingParams;
+
+  /// No description provided for @performanceAlert.
+  ///
+  /// In es, this message translates to:
+  /// **'Alerta de desempeño'**
+  String get performanceAlert;
+
+  /// No description provided for @observations.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin observaciones registradas'**
+  String get observations;
+
+  /// No description provided for @trajectory.
+  ///
+  /// In es, this message translates to:
+  /// **'Trayectoria Acumulada CUSUM'**
+  String get trajectory;
+
+  /// No description provided for @axes.
+  ///
+  /// In es, this message translates to:
+  /// **'Eje X: Procedimiento # (n)  •  Eje Y: Puntuación CUSUM'**
+  String get axes;
+
+  /// No description provided for @hZero.
+  ///
+  /// In es, this message translates to:
+  /// **'H₀ (Competencia)'**
+  String get hZero;
+
+  /// No description provided for @hOne.
+  ///
+  /// In es, this message translates to:
+  /// **'H₁ (Alerta)'**
+  String get hOne;
+
+  /// No description provided for @cumulative.
+  ///
+  /// In es, this message translates to:
+  /// **'CUSUM acumulado'**
+  String get cumulative;
+
+  /// No description provided for @criteriaHeader.
+  ///
+  /// In es, this message translates to:
+  /// **'Parámetros y Criterios Institucionales'**
+  String get criteriaHeader;
+
+  /// No description provided for @clinicalDefinition.
+  ///
+  /// In es, this message translates to:
+  /// **'Definición clínica:'**
+  String get clinicalDefinition;
+
+  /// No description provided for @successCriteria.
+  ///
+  /// In es, this message translates to:
+  /// **'Criterios de éxito:'**
+  String get successCriteria;
+
+  /// No description provided for @failureCriteria.
+  ///
+  /// In es, this message translates to:
+  /// **'Criterios de fallo:'**
+  String get failureCriteria;
+
+  /// No description provided for @pendingCriteria.
+  ///
+  /// In es, this message translates to:
+  /// **'Criterios por definir'**
+  String get pendingCriteria;
+
+  /// No description provided for @oralIntubation.
+  ///
+  /// In es, this message translates to:
+  /// **'Intubación orotraqueal'**
+  String get oralIntubation;
+
+  /// No description provided for @arterialLine.
+  ///
+  /// In es, this message translates to:
+  /// **'Línea arterial'**
+  String get arterialLine;
 }
 
 class _AppLocalizationsDelegate

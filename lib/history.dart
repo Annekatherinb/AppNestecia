@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'l10n/app_localizations.dart';
 import 'assistant/panel.dart';
 // lib/history.dart
@@ -114,7 +115,7 @@ class _HistoryPageState extends State<HistoryPage> {
     });
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         backgroundColor: primaryColor,
         elevation: 0,
@@ -140,7 +141,7 @@ class _HistoryPageState extends State<HistoryPage> {
         children: [
           // ─── Panel de Filtros Combinables ─────────────────────
           Container(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,7 +304,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                     ? "No hay procedimientos que coincidan con los filtros"
                                     : "No hay registros de procedimientos",
                                 textAlign: TextAlign.center,
-                                style: GoogleFonts.poppins(color: Colors.grey[600], fontSize: 14),
+                                style: GoogleFonts.poppins(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
                               ),
                               if (_hasActiveFilters) ...[
                                 const SizedBox(height: 8),
@@ -361,7 +362,7 @@ class _HistoryPageState extends State<HistoryPage> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14),
           border: isExpanded ? Border.all(color: primaryColor.withOpacity(0.4), width: 1.5) : null,
           boxShadow: [
@@ -425,20 +426,20 @@ class _HistoryPageState extends State<HistoryPage> {
             // Evaluador y Fecha
             Row(
               children: [
-                Icon(Icons.person_outline, size: 14, color: Colors.grey[600]),
+                Icon(Icons.person_outline, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     evaluador,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
                 Icon(Icons.access_time, size: 14, color: Colors.grey[500]),
                 const SizedBox(width: 4),
                 Text(
-                  "${fecha.year}/${fecha.month.toString().padLeft(2, '0')}/${fecha.day.toString().padLeft(2, '0')} ${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}",
-                  style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                  DateFormat.yMd(Localizations.localeOf(context).languageCode).add_jm().format(fecha),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11),
                 ),
               ],
             ),
@@ -482,7 +483,7 @@ class _HistoryPageState extends State<HistoryPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text("Registro migrado (resumen anterior)",
-                              style: TextStyle(fontSize: 12, color: Colors.grey[700])),
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           const SizedBox(height: 4),
                           Text("Intentos: ${p['intentos'] ?? 1}  •  Éxitos: ${p['exitos'] ?? 0}",
                               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -540,7 +541,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   children: [
                     Text(
                       "Intentos: $intentos",
-                      style: TextStyle(fontSize: 11, color: Colors.grey[700]),
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                     if (tecnica != null && tecnica.isNotEmpty) ...[
                       const SizedBox(width: 8),
@@ -548,7 +549,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       const SizedBox(width: 8),
                       Text(
                         "Técnica: $tecnica",
-                        style: TextStyle(fontSize: 11, color: Colors.grey[700], fontStyle: FontStyle.italic),
+                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
                       ),
                     ],
                   ],

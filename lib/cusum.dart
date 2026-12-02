@@ -74,18 +74,18 @@ class _CusumPageState extends State<CusumPage> {
 
     return Scaffold(
       floatingActionButton: const AssistantButton(),
-      backgroundColor: Colors.grey[100],
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         backgroundColor: primaryColor,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
         title: Text(
-          "Curvas de Aprendizaje (CUSUM)",
+          AppLocalizations.of(context)!.curveTitle,
           style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 17),
         ),
         actions: [
           IconButton(
-            tooltip: "Refrescar datos",
+            tooltip: AppLocalizations.of(context)!.refreshData,
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _loadCusumData,
           ),
@@ -94,12 +94,12 @@ class _CusumPageState extends State<CusumPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _cusumList.isEmpty
-              ? const Center(child: Text("No hay datos de CUSUM disponibles"))
+              ? Center(child: Text(AppLocalizations.of(context)!.emptyCusum))
               : Column(
                   children: [
                     // ─── Selector dinámico de procedimientos ───────────────
                     Container(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: SizedBox(
                         height: 42,
@@ -173,22 +173,22 @@ class _CusumPageState extends State<CusumPage> {
     if (!hasCurve || estado == 'sin_parametros') {
       badgeBg = Colors.grey.shade200;
       badgeText = Colors.grey.shade800;
-      badgeLabel = "Parámetros pendientes de definición";
+      badgeLabel = AppLocalizations.of(context)!.pendingParams;
       badgeIcon = Icons.info_outline;
     } else if (estado == 'competente') {
       badgeBg = Colors.green.shade100;
       badgeText = Colors.green.shade900;
-      badgeLabel = "Competente";
+      badgeLabel = AppLocalizations.of(context)!.competent;
       badgeIcon = Icons.check_circle_outline;
     } else if (estado == 'alerta') {
       badgeBg = Colors.red.shade100;
       badgeText = Colors.red.shade900;
-      badgeLabel = "Alerta de desempeño";
+      badgeLabel = AppLocalizations.of(context)!.performanceAlert;
       badgeIcon = Icons.warning_amber_rounded;
     } else {
       badgeBg = Colors.blue.shade100;
       badgeText = Colors.blue.shade900;
-      badgeLabel = "En formación";
+      badgeLabel = AppLocalizations.of(context)!.training;
       badgeIcon = Icons.school_outlined;
     }
 
@@ -226,7 +226,7 @@ class _CusumPageState extends State<CusumPage> {
                     const SizedBox(height: 2),
                     Text(
                       "Observaciones analizadas: ${puntos.length}",
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -326,7 +326,7 @@ class _CusumPageState extends State<CusumPage> {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.grey.shade300),
         ),
@@ -335,18 +335,18 @@ class _CusumPageState extends State<CusumPage> {
             Icon(Icons.architecture_outlined, size: 48, color: Colors.grey[500]),
             const SizedBox(height: 12),
             Text(
-              "Parámetros pendientes de definición",
+              AppLocalizations.of(context)!.pendingParams,
               style: GoogleFonts.poppins(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: Colors.grey[800],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               "Este procedimiento no cuenta con parámetros analíticos validados en el protocolo institucional actual (p₀ ≥ p₁ o sin parámetros de corte definidos en la matriz de la universidad).",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey[600], height: 1.4),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4),
             ),
           ],
         ),
@@ -357,7 +357,7 @@ class _CusumPageState extends State<CusumPage> {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.grey.shade300),
         ),
@@ -366,18 +366,18 @@ class _CusumPageState extends State<CusumPage> {
             Icon(Icons.show_chart, size: 48, color: Colors.grey[400]),
             const SizedBox(height: 12),
             Text(
-              "Sin observaciones registradas",
+              AppLocalizations.of(context)!.observations,
               style: GoogleFonts.poppins(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: Colors.grey[800],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               "Aún no se han registrado intentos evaluados para este procedimiento. Registra casos desde 'Nuevo registro' para generar la trayectoria CUSUM.",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -423,13 +423,13 @@ class _CusumPageState extends State<CusumPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Trayectoria Acumulada CUSUM",
+            AppLocalizations.of(context)!.trajectory,
             style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 14),
           ),
           const SizedBox(height: 4),
           Text(
-            "Eje X: Procedimiento # (n)  •  Eje Y: Puntuación CUSUM",
-            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            AppLocalizations.of(context)!.axes,
+            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
 
@@ -463,7 +463,7 @@ class _CusumPageState extends State<CusumPage> {
                       interval: (puntos.length > 15) ? (puntos.length / 5).ceilToDouble() : 1,
                       getTitlesWidget: (val, meta) => Text(
                         val.toInt().toString(),
-                        style: TextStyle(fontSize: 10, color: Colors.grey[700]),
+                        style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -474,7 +474,7 @@ class _CusumPageState extends State<CusumPage> {
                       interval: ((maxY - minY) > 10) ? 2.0 : 1.0,
                       getTitlesWidget: (val, meta) => Text(
                         val.toStringAsFixed(1),
-                        style: TextStyle(fontSize: 10, color: Colors.grey[700]),
+                        style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -556,9 +556,9 @@ class _CusumPageState extends State<CusumPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _legendItem(Colors.green.shade600, "H₀ (Competencia)", isDashed: true),
-              _legendItem(Colors.red.shade400, "H₁ (Alerta)", isDashed: true),
-              _legendItem(primaryColor, "CUSUM acumulado"),
+              _legendItem(Colors.green.shade600, AppLocalizations.of(context)!.hZero, isDashed: true),
+              _legendItem(Colors.red.shade400, AppLocalizations.of(context)!.hOne, isDashed: true),
+              _legendItem(primaryColor, AppLocalizations.of(context)!.cumulative),
             ],
           ),
         ],
@@ -579,7 +579,7 @@ class _CusumPageState extends State<CusumPage> {
           ),
         ),
         const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 11, color: Colors.grey[700])),
+        Text(text, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
@@ -591,12 +591,12 @@ class _CusumPageState extends State<CusumPage> {
     String criteriosExito = (catalog['criterios_exito'] ?? '').toString().trim();
     String criteriosFallo = (catalog['criterios_fallo'] ?? '').toString().trim();
 
-    // Requisito explícito: para máscara laríngea sin criterios (o cualquiera vacía), "Criterios por definir"
+    // Requisito explícito: para máscara laríngea sin criterios (o cualquiera vacía), AppLocalizations.of(context)!.pendingCriteria
     if (codigo == 'mascara_laringea' || criteriosExito.isEmpty) {
-      criteriosExito = "Criterios por definir";
+      criteriosExito = AppLocalizations.of(context)!.pendingCriteria;
     }
     if (criteriosFallo.isEmpty) {
-      criteriosFallo = "Criterios por definir";
+      criteriosFallo = AppLocalizations.of(context)!.pendingCriteria;
     }
 
     final s = proc['s'];
@@ -622,7 +622,7 @@ class _CusumPageState extends State<CusumPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Parámetros y Criterios Institucionales",
+            AppLocalizations.of(context)!.criteriaHeader,
             style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 14, color: primaryColor),
           ),
           const SizedBox(height: 10),
@@ -651,36 +651,36 @@ class _CusumPageState extends State<CusumPage> {
           ],
 
           if (definicion.isNotEmpty) ...[
-            Text("Definición clínica:",
+            Text(AppLocalizations.of(context)!.clinicalDefinition,
                 style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
-            Text(definicion, style: TextStyle(fontSize: 11, color: Colors.grey[800], height: 1.3)),
+            Text(definicion, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.3)),
             const SizedBox(height: 10),
           ],
 
-          Text("Criterios de éxito:",
+          Text(AppLocalizations.of(context)!.successCriteria,
               style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.green.shade800)),
           const SizedBox(height: 2),
           Text(
             criteriosExito,
             style: TextStyle(
               fontSize: 11,
-              fontStyle: criteriosExito == "Criterios por definir" ? FontStyle.italic : FontStyle.normal,
-              color: criteriosExito == "Criterios por definir" ? Colors.grey[600] : Colors.grey[800],
+              fontStyle: criteriosExito == AppLocalizations.of(context)!.pendingCriteria ? FontStyle.italic : FontStyle.normal,
+              color: criteriosExito == AppLocalizations.of(context)!.pendingCriteria ? Colors.grey[600] : Colors.grey[800],
               height: 1.3,
             ),
           ),
           const SizedBox(height: 10),
 
-          Text("Criterios de fallo:",
+          Text(AppLocalizations.of(context)!.failureCriteria,
               style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.red.shade800)),
           const SizedBox(height: 2),
           Text(
             criteriosFallo,
             style: TextStyle(
               fontSize: 11,
-              fontStyle: criteriosFallo == "Criterios por definir" ? FontStyle.italic : FontStyle.normal,
-              color: criteriosFallo == "Criterios por definir" ? Colors.grey[600] : Colors.grey[800],
+              fontStyle: criteriosFallo == AppLocalizations.of(context)!.pendingCriteria ? FontStyle.italic : FontStyle.normal,
+              color: criteriosFallo == AppLocalizations.of(context)!.pendingCriteria ? Colors.grey[600] : Colors.grey[800],
               height: 1.3,
             ),
           ),
